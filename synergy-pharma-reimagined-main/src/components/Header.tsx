@@ -16,7 +16,7 @@ const Header = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [logoError, setLogoError] = useState(false);
-  const [logoSrc, setLogoSrc] = useState("/sp-logo.png");
+  const [logoSrc, setLogoSrc] = useState("/sp-logo-transparent.png");
   const location = useLocation();
 
   useEffect(() => {
@@ -41,7 +41,9 @@ const Header = () => {
               alt="Synergy Pharma logo"
               className="w-10 h-10 md:w-12 md:h-12 object-contain shrink-0"
               onError={() => {
-                if (logoSrc !== "/logo.png") {
+                if (logoSrc !== "/sp-logo.png") {
+                  setLogoSrc("/sp-logo.png");
+                } else if (logoSrc !== "/logo.png") {
                   setLogoSrc("/logo.png");
                 } else {
                   setLogoError(true);
