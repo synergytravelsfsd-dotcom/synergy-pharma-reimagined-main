@@ -1,7 +1,8 @@
-import { MapPin, Phone, Mail, Globe, Clock, MessageSquare, ArrowRight } from "lucide-react";
+import { MapPin, Phone, Mail, Globe, Clock, MessageSquare, ArrowRight, CheckCircle2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useState } from "react";
 
 const contactItems = [
   { icon: MapPin, label: "Head Office", value: "B-6, Jinnah Avenue, Eden Valley, Faisalabad", color: "text-teal", bgColor: "bg-teal/10" },
@@ -15,6 +16,15 @@ const contactItems = [
 ];
 
 const Contact = () => {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [company, setCompany] = useState("");
+  const [phone, setPhone] = useState("");
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
   return (
     <div className="pt-16 min-h-screen">
       <section className="relative py-16 md:py-24 bg-gradient-hero overflow-hidden">
@@ -63,37 +73,89 @@ const Contact = () => {
             <div className="lg:col-span-2">
               <div className="bg-card rounded-2xl p-8 shadow-elevated border border-border">
                 <h3 className="font-display text-2xl text-foreground mb-6">Send Us a Message</h3>
-                <form className="space-y-5" onSubmit={(e) => e.preventDefault()}>
+                {success && (
+                  <div className="mb-4 flex items-center gap-2 rounded-lg bg-teal/10 text-teal p-3 text-sm">
+                    <CheckCircle2 className="w-4 h-4" />
+                    Message sent. We will contact you shortly.
+                  </div>
+                )}
+                {error && (
+                  <div className="mb-4 flex items-center gap-2 rounded-lg bg-coral/10 text-coral p-3 text-sm">
+                    <AlertTriangle className="w-4 h-4" />
+                    {error}
+                  </div>
+                )}
+                <form
+                  className="space-y-5"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError("");
+                    setSuccess(false);
+                    if (!name || !email || !subject || !message) {
+                      setError("Please fill required fields.");
+                      return;
+                    }
+                    setLoading(true);
+                    try {
+                      if (import.meta.env.PROD) {
+                        try {
+                          await fetch("/contact.php", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ name, email, company, phone, subject, message }),
+                          });
+                        } catch {}
+                      }
+                      const waText = encodeURIComponent(
+                        `New inquiry from ${name} (${email}${phone ? ", " + phone : ""}${company ? ", " + company : ""})\nSubject: ${subject}\n\n${message}`,
+                      );
+                      try {
+                        window.open(`https://wa.me/923007672221?text=${waText}`, "_blank");
+                      } catch {}
+                      setSuccess(true);
+                      setName("");
+                      setEmail("");
+                      setCompany("");
+                      setPhone("");
+                      setSubject("");
+                      setMessage("");
+                    } catch (err: any) {
+                      setError(err?.message || "An error occurred.");
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                >
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="text-sm font-semibold text-foreground mb-1.5 block">Full Name</label>
-                      <Input placeholder="Your name" className="rounded-lg" />
+                      <Input placeholder="Your name" className="rounded-lg" value={name} onChange={(e) => setName(e.target.value)} />
                     </div>
                     <div>
                       <label className="text-sm font-semibold text-foreground mb-1.5 block">Email</label>
-                      <Input type="email" placeholder="your@email.com" className="rounded-lg" />
+                      <Input type="email" placeholder="your@email.com" className="rounded-lg" value={email} onChange={(e) => setEmail(e.target.value)} />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="text-sm font-semibold text-foreground mb-1.5 block">Company</label>
-                      <Input placeholder="Company name" className="rounded-lg" />
+                      <Input placeholder="Company name" className="rounded-lg" value={company} onChange={(e) => setCompany(e.target.value)} />
                     </div>
                     <div>
                       <label className="text-sm font-semibold text-foreground mb-1.5 block">Phone</label>
-                      <Input placeholder="+92 xxx xxxxxxx" className="rounded-lg" />
+                      <Input placeholder="+92 xxx xxxxxxx" className="rounded-lg" value={phone} onChange={(e) => setPhone(e.target.value)} />
                     </div>
                   </div>
                   <div>
                     <label className="text-sm font-semibold text-foreground mb-1.5 block">Subject</label>
-                    <Input placeholder="Product inquiry, partnership, toll manufacturing..." className="rounded-lg" />
+                    <Input placeholder="Product inquiry, partnership, toll manufacturing..." className="rounded-lg" value={subject} onChange={(e) => setSubject(e.target.value)} />
                   </div>
                   <div>
                     <label className="text-sm font-semibold text-foreground mb-1.5 block">Message</label>
-                    <Textarea placeholder="Tell us about your requirements..." rows={5} className="rounded-lg" />
+                    <Textarea placeholder="Tell us about your requirements..." rows={5} className="rounded-lg" value={message} onChange={(e) => setMessage(e.target.value)} />
                   </div>
-                  <Button type="submit" size="lg" className="w-full bg-accent text-accent-foreground hover:bg-gold-light font-bold shadow-glow-gold">
-                    Send Message <ArrowRight className="w-4 h-4 ml-2" />
+                  <Button type="submit" size="lg" className="w-full bg-accent text-accent-foreground hover:bg-gold-light font-bold shadow-glow-gold disabled:opacity-60" disabled={loading}>
+                    {loading ? "Sending..." : "Send Message"} <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
                 </form>
               </div>

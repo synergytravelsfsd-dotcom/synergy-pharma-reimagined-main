@@ -16,6 +16,7 @@ const Header = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [logoError, setLogoError] = useState(false);
+  const [logoSrc, setLogoSrc] = useState("/sp-logo.png");
   const location = useLocation();
 
   useEffect(() => {
@@ -29,17 +30,28 @@ const Header = () => {
       {/* Accent bar */}
       <div className="h-1 bg-gradient-accent-bar" />
       <div className="container mx-auto flex items-center justify-between h-16 px-4 lg:px-8">
-        <Link to="/" className="flex items-center gap-1.5">
+        <Link to="/" className="flex items-center gap-2">
           {logoError ? (
-            <div className="w-9 h-9 rounded-lg bg-gradient-cool flex items-center justify-center">
-              <span className="font-display text-sm text-primary-foreground font-bold">SP</span>
+            <div className="w-10 h-10 md:w-12 md:h-12 rounded-lg bg-gradient-cool flex items-center justify-center shrink-0">
+              <span className="font-display text-sm md:text-base text-primary-foreground font-bold">SP</span>
             </div>
           ) : (
-            <img src="/logo.png" alt="Synergy Pharma logo" className="w-9 h-9 rounded-lg object-contain" onError={() => setLogoError(true)} />
+            <img
+              src={logoSrc}
+              alt="Synergy Pharma logo"
+              className="w-10 h-10 md:w-12 md:h-12 object-contain shrink-0"
+              onError={() => {
+                if (logoSrc !== "/logo.png") {
+                  setLogoSrc("/logo.png");
+                } else {
+                  setLogoError(true);
+                }
+              }}
+            />
           )}
           <div className="flex flex-col leading-none">
-            <span className={`font-display text-lg tracking-tight ${scrolled ? "text-primary" : "text-primary-foreground"}`}>SYNERGY</span>
-            <span className="font-body text-[10px] font-bold uppercase tracking-[0.3em] text-secondary">PHARMA</span>
+            <span className={`font-display text-lg tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-teal to-accent`}>SYNERGY</span>
+            <span className="font-body text-[10px] font-bold uppercase tracking-[0.3em] text-teal-light">PHARMA</span>
           </div>
         </Link>
 
@@ -48,12 +60,10 @@ const Header = () => {
             <Link
               key={item.path}
               to={item.path}
-              className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
+              className={`px-3.5 py-2 text-sm font-semibold rounded-lg transition-all duration-200 ${
                 location.pathname === item.path
-                  ? "text-secondary bg-secondary/10"
-                  : scrolled
-                  ? "text-foreground/70 hover:text-secondary hover:bg-secondary/5"
-                  : "text-primary-foreground/80 hover:text-primary-foreground hover:bg-primary-foreground/10"
+                  ? "text-accent-foreground bg-gradient-to-r from-teal to-accent shadow-glow-gold"
+                  : "text-foreground/80 hover:text-accent-foreground hover:bg-gradient-to-r hover:from-teal hover:to-accent hover:shadow-glow-gold"
               }`}
             >
               {item.label}
@@ -95,10 +105,10 @@ const Header = () => {
                 key={item.path}
                 to={item.path}
                 onClick={() => setMobileOpen(false)}
-                className={`px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
+                className={`px-3 py-2.5 text-sm font-semibold rounded-lg transition-all ${
                   location.pathname === item.path
-                    ? "text-secondary bg-secondary/10"
-                    : "text-foreground/70 hover:text-secondary hover:bg-secondary/5"
+                    ? "text-accent-foreground bg-gradient-to-r from-teal to-accent shadow-glow-gold"
+                    : "text-foreground/80 hover:text-accent-foreground hover:bg-gradient-to-r hover:from-teal hover:to-accent hover:shadow-glow-gold"
                 }`}
               >
                 {item.label}

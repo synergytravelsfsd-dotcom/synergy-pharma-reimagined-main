@@ -4,6 +4,7 @@ import { MapPin, Phone, Mail, Globe, MessageSquare } from "lucide-react";
 
 const Footer = () => {
   const [logoError, setLogoError] = useState(false);
+  const [logoSrc, setLogoSrc] = useState("/sp-logo.png");
   return (
     <footer className="bg-gradient-navy text-primary-foreground">
       {/* Accent bar */}
@@ -11,13 +12,24 @@ const Footer = () => {
       <div className="container mx-auto px-4 lg:px-8 py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           <div>
-            <div className="flex items-center gap-1.5 mb-4">
+            <div className="flex items-center gap-2 mb-4">
               {logoError ? (
-                <div className="w-9 h-9 rounded-lg bg-gradient-cool flex items-center justify-center">
-                  <span className="font-display text-sm text-primary-foreground font-bold">SP</span>
+                <div className="w-10 h-10 md:w-12 md:h-12 rounded-lg bg-gradient-cool flex items-center justify-center shrink-0">
+                  <span className="font-display text-sm md:text-base text-primary-foreground font-bold">SP</span>
                 </div>
               ) : (
-                <img src="/logo.png" alt="Synergy Pharma logo" className="w-9 h-9 rounded-lg object-contain" onError={() => setLogoError(true)} />
+                <img
+                  src={logoSrc}
+                  alt="Synergy Pharma logo"
+                  className="w-10 h-10 md:w-12 md:h-12 object-contain shrink-0"
+                  onError={() => {
+                    if (logoSrc !== "/logo.png") {
+                      setLogoSrc("/logo.png");
+                    } else {
+                      setLogoError(true);
+                    }
+                  }}
+                />
               )}
               <div className="flex flex-col leading-none">
                 <span className="font-display text-lg">SYNERGY</span>
