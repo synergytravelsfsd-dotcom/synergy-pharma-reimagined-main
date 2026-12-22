@@ -147,18 +147,29 @@ function handle_content_request(PDO $db, string $method, string $path, ?array $a
     $stmt->execute([$m[1]]);
     $article = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$article) json_out(404, ["error" => "Article not found."]);
+    $categories = ["Poultry Health", "Dairy Health", "Livestock Management", "Biosecurity", "Farm Procurement", "Veterinary Product Education", "Responsible Antimicrobial Use", "Technical Webinars"];
+    $formats = ["article", "video", "infographic", "webinar"];
+    $title = array_key_exists("title", $body) ? substr(trim((string)$body["title"]), 0, 160) : $article["title"];
+    $category = array_key_exists("category", $body) && in_array($body["category"], $categories, true) ? $body["category"] : $article["category"];
+    $format = array_key_exists("format", $body) && in_array($body["format"], $formats, true) ? $body["format"] : $article["format"];
+    $kind = array_key_exists("contentKind", $body) ? ((($body["contentKind"] ?? "") === "promotional") ? "promotional" : "technical") : $article["content_kind"];
+    $summary = array_key_exists("summary", $body) ? substr(trim((string)$body["summary"]), 0, 300) : $article["summary"];
+    $text = array_key_exists("body", $body) ? substr(trim((string)$body["body"]), 0, 8000) : $article["body"];
+    $mediaUrl = array_key_exists("mediaUrl", $body) ? (substr(trim((string)$body["mediaUrl"]), 0, 300) ?: null) : $article["media_url"];
+    if ($title === "" || $category === "" || $summary === "" || $text === "") json_out(422, ["error" => "Enter a title, category, summary and body."]);
     $reviewerName = array_key_exists("reviewerName", $body) ? substr(trim((string)$body["reviewerName"]), 0, 80) : $article["reviewer_name"];
     $reviewerQualification = array_key_exists("reviewerQualification", $body) ? substr(trim((string)$body["reviewerQualification"]), 0, 80) : $article["reviewer_qualification"];
     $status = $body["status"] ?? $article["status"];
     if ($status === "published") {
       $next = $article;
+      $next["content_kind"] = $kind;
       $next["reviewer_name"] = $reviewerName;
       $next["reviewer_qualification"] = $reviewerQualification;
       if (!content_can_publish($next)) json_out(422, ["error" => "Technical articles can be published only after a qualified veterinary reviewer is recorded."]);
     }
     if (!in_array($status, ["draft", "pending_review", "published", "unpublished"], true)) $status = $article["status"];
-    $db->prepare("UPDATE knowledge_articles SET reviewer_name = ?, reviewer_qualification = ?, reviewed_at = ?, status = ?, published_at = ? WHERE id = ?")
-      ->execute([$reviewerName ?: null, $reviewerQualification ?: null, ($reviewerName && $reviewerQualification) ? content_now() : $article["reviewed_at"], $status, $status === "published" ? content_now() : $article["published_at"], $article["id"]]);
+    $db->prepare("UPDATE knowledge_articles SET title = ?, category = ?, format = ?, content_kind = ?, summary = ?, body = ?, media_url = ?, reviewer_name = ?, reviewer_qualification = ?, reviewed_at = ?, status = ?, published_at = ? WHERE id = ?")
+      ->execute([$title, $category, $format, $kind, $summary, $text, $mediaUrl, $reviewerName ?: null, $reviewerQualification ?: null, ($reviewerName && $reviewerQualification) ? content_now() : $article["reviewed_at"], $status, $status === "published" ? content_now() : $article["published_at"], $article["id"]]);
     $stmt->execute([$article["id"]]);
     json_out(200, ["article" => $stmt->fetch(PDO::FETCH_ASSOC)]);
   }

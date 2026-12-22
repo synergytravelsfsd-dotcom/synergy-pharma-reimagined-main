@@ -164,8 +164,9 @@ function seedClassifiedProducts(db) {
   } catch {
     return;
   }
-  const existing = db.prepare("SELECT id, category FROM products WHERE name = ?");
+  const existing = db.prepare("SELECT id, category, manufacturer_name, country_of_origin FROM products WHERE name = ?");
   const updateCategory = db.prepare("UPDATE products SET category = ? WHERE id = ?");
+  const updatePlaceholderOrigin = db.prepare("UPDATE products SET manufacturer_name = ?, country_of_origin = ?, description = ?, pack_size = ?, image_path = ? WHERE id = ?");
   const insert = db.prepare(`INSERT INTO products (id, name, manufacturer_name, country_of_origin, pack_size, description, image_path, category, regulatory_status, availability, unit_price_pkr, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'unavailable', NULL, ?)`);
   for (const product of catalogue.products || []) {
@@ -174,6 +175,16 @@ function seedClassifiedProducts(db) {
     if (current) {
       const category = PRODUCT_CATEGORIES.includes(product.category) ? product.category : null;
       if (category && current.category !== category) updateCategory.run(category, current.id);
+      if (current.manufacturer_name === "Synergy Pharma" && current.country_of_origin === "To be confirmed") {
+        updatePlaceholderOrigin.run(
+          product.manufacturerName || current.manufacturer_name,
+          product.countryOfOrigin || current.country_of_origin,
+          product.description || "",
+          product.packSize || "",
+          product.imagePath || null,
+          current.id,
+        );
+      }
       continue;
     }
     insert.run(
@@ -549,7 +560,7 @@ export async function handleCommercialRequest({ req, res, db, pathname, url, jso
       body.category == null || body.category === "" ? product.category : (PRODUCT_CATEGORIES.includes(body.category) ? body.category : product.category),
       body.regulatoryStatus || product.regulatory_status,
       body.availability || product.availability,
-      body.unitPricePkr == null || body.unitPricePkr === "" ? product.unit_price_pkr : money(body.unitPricePkr),
+      !Object.prototype.hasOwnProperty.call(body, "unitPricePkr") ? product.unit_price_pkr : (body.unitPricePkr == null || body.unitPricePkr === "" ? null : money(body.unitPricePkr)),
       product.id,
     );
     audit(db, "admin", "product_updated", "product", product.id, body.regulatoryStatus || product.regulatory_status);
@@ -607,14 +618,34 @@ export async function handleCommercialRequest({ req, res, db, pathname, url, jso
     if (["upcoming", "open"].includes(status) && (product.regulatory_status !== "approved" || !approved)) {
       return reply(json, res, 422, { error: "A campaign cannot be published until product and import regulatory checks are approved." });
     }
-    db.prepare("UPDATE import_campaigns SET status = ?, regulatory_approved = ?, allocation_qty = ?, deposit_percent = ?, booking_price_pkr = ?, booking_deadline = ?, delivery_estimate = ? WHERE id = ?").run(
+    const allocation = body.allocationQty == null ? campaign.allocation_qty : money(body.allocationQty);
+    const minOrder = body.minOrderQty == null ? campaign.min_order_qty : money(body.minOrderQty);
+    const price = body.bookingPricePkr == null ? campaign.booking_price_pkr : money(body.bookingPricePkr);
+    const deposit = body.depositPercent == null ? campaign.deposit_percent : money(body.depositPercent);
+    const reserved = reservedQty(db, campaign.id);
+    if (allocation < 1 || minOrder < 1 || price < 1 || deposit < 0 || deposit > 100) {
+      return reply(json, res, 422, { error: "Enter a valid allocation, minimum order, booking price and deposit." });
+    }
+    if (allocation < reserved) {
+      return reply(json, res, 422, { error: "Allocation cannot be lower than the quantity already reserved." });
+    }
+    if (minOrder > allocation) {
+      return reply(json, res, 422, { error: "Minimum order cannot be higher than the campaign allocation." });
+    }
+    const campaignType = body.campaignType === "drop" || (body.campaignType == null && campaign.campaign_type === "drop") ? "drop" : "prebook";
+    db.prepare("UPDATE import_campaigns SET campaign_type = ?, status = ?, regulatory_approved = ?, allocation_qty = ?, min_order_qty = ?, deposit_percent = ?, booking_price_pkr = ?, booking_deadline = ?, delivery_estimate = ?, campaign_terms = ?, refund_terms = ?, member_first = ? WHERE id = ?").run(
+      campaignType,
       status,
       approved,
-      body.allocationQty == null ? campaign.allocation_qty : money(body.allocationQty),
-      body.depositPercent == null ? campaign.deposit_percent : money(body.depositPercent),
-      body.bookingPricePkr == null ? campaign.booking_price_pkr : money(body.bookingPricePkr),
+      allocation,
+      minOrder,
+      deposit,
+      price,
       body.bookingDeadline || campaign.booking_deadline,
       body.deliveryEstimate || campaign.delivery_estimate,
+      body.campaignTerms || campaign.campaign_terms,
+      body.refundTerms || campaign.refund_terms,
+      body.memberFirst == null ? campaign.member_first : (body.memberFirst ? 1 : 0),
       campaign.id,
     );
     audit(db, "admin", "campaign_updated", "import_campaign", campaign.id, status);
@@ -630,9 +661,26 @@ export async function handleCommercialRequest({ req, res, db, pathname, url, jso
     const body = await readBody(req);
     const booking = db.prepare("SELECT * FROM pre_bookings WHERE id = ?").get(bookingMatch[1]);
     if (!booking) return reply(json, res, 404, { error: "Booking not found." });
+    const campaign = db.prepare("SELECT * FROM import_campaigns WHERE id = ?").get(booking.campaign_id);
     let paymentStatus = booking.payment_status;
     let bookingStatus = booking.booking_status;
     let supplier = booking.supplier_confirmed;
+    const quantity = body.quantity == null ? booking.quantity : money(body.quantity);
+    const unitPrice = body.unitPricePkr == null ? booking.unit_price_pkr : money(body.unitPricePkr);
+    const paymentReference = body.paymentReference == null ? booking.payment_reference : (String(body.paymentReference).trim().slice(0, 80) || null);
+    if (["unpaid", "submitted", "verified"].includes(body.paymentStatus)) paymentStatus = body.paymentStatus;
+    if (["submitted", "payment_verified", "confirmed", "cancelled", "refunded"].includes(body.bookingStatus)) bookingStatus = body.bookingStatus;
+    if (body.supplierConfirmed != null) supplier = body.supplierConfirmed ? 1 : 0;
+    if (quantity < 1 || unitPrice < 1) return reply(json, res, 422, { error: "Enter a valid booking quantity and unit price." });
+    if (campaign && !["cancelled", "refunded"].includes(bookingStatus)) {
+      let reserved = reservedQty(db, campaign.id);
+      if (!["cancelled", "refunded"].includes(booking.booking_status)) reserved -= booking.quantity;
+      if (quantity > Math.max(0, campaign.allocation_qty - reserved)) {
+        return reply(json, res, 422, { error: "Requested quantity exceeds the remaining allocation." });
+      }
+    }
+    const orderValue = quantity * unitPrice;
+    const deposit = Math.round((orderValue * Number(campaign?.deposit_percent || 0)) / 100);
     if (body.verifyPayment) {
       paymentStatus = "verified";
       bookingStatus = "payment_verified";
@@ -642,23 +690,34 @@ export async function handleCommercialRequest({ req, res, db, pathname, url, jso
       supplier = 1;
       bookingStatus = "confirmed";
     }
-    if (body.cancel) {
-      bookingStatus = "cancelled";
-      const campaign = db.prepare("SELECT * FROM import_campaigns WHERE id = ?").get(booking.campaign_id);
-      if (campaign?.status === "fully_reserved") {
-        const remaining = Math.max(0, campaign.allocation_qty - reservedQty(db, campaign.id) + (booking.booking_status === "cancelled" ? 0 : booking.quantity));
-        if (remaining > 0) db.prepare("UPDATE import_campaigns SET status = 'open' WHERE id = ?").run(campaign.id);
+    if (body.cancel) bookingStatus = "cancelled";
+    if (bookingStatus === "confirmed") {
+      if (paymentStatus !== "verified") return reply(json, res, 422, { error: "Verify payment before supplier confirmation." });
+      supplier = 1;
+    }
+    db.prepare("UPDATE pre_bookings SET quantity = ?, unit_price_pkr = ?, order_value_pkr = ?, deposit_pkr = ?, balance_pkr = ?, payment_reference = ?, payment_status = ?, booking_status = ?, supplier_confirmed = ? WHERE id = ?")
+      .run(quantity, unitPrice, orderValue, deposit, orderValue - deposit, paymentReference, paymentStatus, bookingStatus, supplier, booking.id);
+    if (campaign) {
+      const reservedAfter = reservedQty(db, campaign.id);
+      if (campaign.status === "fully_reserved" && reservedAfter < campaign.allocation_qty) {
+        db.prepare("UPDATE import_campaigns SET status = 'open' WHERE id = ?").run(campaign.id);
+      }
+      if (["open", "upcoming"].includes(campaign.status) && reservedAfter >= campaign.allocation_qty) {
+        db.prepare("UPDATE import_campaigns SET status = 'fully_reserved' WHERE id = ?").run(campaign.id);
       }
     }
-    db.prepare("UPDATE pre_bookings SET payment_status = ?, booking_status = ?, supplier_confirmed = ? WHERE id = ?").run(paymentStatus, bookingStatus, supplier, booking.id);
     audit(db, "admin", "booking_updated", "pre_booking", booking.id, bookingStatus);
     const updated = db.prepare("SELECT * FROM pre_bookings WHERE id = ?").get(booking.id);
-    if (body.verifyPayment) notifyFarmer(db, booking.farmer_id, "Payment verified", `Finance verified payment for booking ${booking.reference}. Supplier confirmation is still required.`, "booking");
-    if (body.confirmSupplier) {
+    if (body.verifyPayment || (paymentStatus === "verified" && booking.payment_status !== "verified" && bookingStatus !== "confirmed")) {
+      notifyFarmer(db, booking.farmer_id, "Payment verified", `Finance verified payment for booking ${booking.reference}. Supplier confirmation is still required.`, "booking");
+    }
+    if (body.confirmSupplier || (bookingStatus === "confirmed" && booking.booking_status !== "confirmed")) {
       notifyFarmer(db, booking.farmer_id, "Booking confirmed", `Booking ${booking.reference} is confirmed after payment verification and supplier confirmation.`, "booking");
       createPendingPurchaseReward(db, updated);
     }
-    if (body.cancel) notifyFarmer(db, booking.farmer_id, "Booking cancelled", `Booking ${booking.reference} was cancelled.`, "booking");
+    if (body.cancel || (bookingStatus === "cancelled" && booking.booking_status !== "cancelled")) {
+      notifyFarmer(db, booking.farmer_id, "Booking cancelled", `Booking ${booking.reference} was cancelled.`, "booking");
+    }
     return reply(json, res, 200, { booking: bookingRow(db, updated) });
   }
 
@@ -700,11 +759,26 @@ export async function handleCommercialRequest({ req, res, db, pathname, url, jso
     if (status === "open" && (product.regulatory_status !== "approved" || !approved)) {
       return reply(json, res, 422, { error: "A collective campaign cannot open until regulatory checks are approved." });
     }
-    db.prepare("UPDATE collective_campaigns SET status = ?, final_price_pkr = ?, regulatory_approved = ?, next_steps = ? WHERE id = ?").run(
+    const targetQty = body.targetQty == null ? campaign.target_qty : money(body.targetQty);
+    const minGroupQty = body.minGroupQty == null ? campaign.min_group_qty : money(body.minGroupQty);
+    const proposedPrice = body.proposedPricePkr == null ? campaign.proposed_price_pkr : money(body.proposedPricePkr);
+    if (targetQty < 1 || minGroupQty < 1 || proposedPrice < 1) {
+      return reply(json, res, 422, { error: "Enter a valid target quantity, minimum group quantity and proposed price." });
+    }
+    if (minGroupQty > targetQty) return reply(json, res, 422, { error: "Minimum group quantity cannot be higher than the target quantity." });
+    const finalPrice = Object.prototype.hasOwnProperty.call(body, "finalPricePkr")
+      ? (body.finalPricePkr == null || body.finalPricePkr === "" ? null : money(body.finalPricePkr))
+      : campaign.final_price_pkr;
+    db.prepare("UPDATE collective_campaigns SET status = ?, target_qty = ?, min_group_qty = ?, proposed_price_pkr = ?, final_price_pkr = ?, booking_deadline = ?, next_steps = ?, refund_terms = ?, regulatory_approved = ? WHERE id = ?").run(
       status,
-      body.finalPricePkr == null ? campaign.final_price_pkr : money(body.finalPricePkr),
-      approved,
+      targetQty,
+      minGroupQty,
+      proposedPrice,
+      finalPrice,
+      body.bookingDeadline || campaign.booking_deadline,
       body.nextSteps || campaign.next_steps,
+      body.refundTerms || campaign.refund_terms,
+      approved,
       campaign.id,
     );
     audit(db, "admin", "collective_updated", "collective_campaign", campaign.id, status);
@@ -716,7 +790,10 @@ export async function handleCommercialRequest({ req, res, db, pathname, url, jso
     const body = await readBody(req);
     const reservation = db.prepare("SELECT * FROM collective_reservations WHERE id = ?").get(reservationMatch[1]);
     if (!reservation) return reply(json, res, 404, { error: "Reservation not found." });
-    db.prepare("UPDATE collective_reservations SET verified = ?, status = ? WHERE id = ?").run(body.verified ? 1 : reservation.verified, body.status || reservation.status, reservation.id);
+    const quantity = body.quantity == null ? reservation.quantity : money(body.quantity);
+    if (quantity < 1) return reply(json, res, 422, { error: "Enter a valid reservation quantity." });
+    const verified = body.verified == null ? reservation.verified : (body.verified ? 1 : 0);
+    db.prepare("UPDATE collective_reservations SET quantity = ?, verified = ?, status = ? WHERE id = ?").run(quantity, verified, body.status || reservation.status, reservation.id);
     audit(db, "admin", "collective_reservation_updated", "collective_reservation", reservation.id, body.status || reservation.status);
     return reply(json, res, 200, { reservation: db.prepare("SELECT * FROM collective_reservations WHERE id = ?").get(reservation.id) });
   }
@@ -732,8 +809,20 @@ export async function handleCommercialRequest({ req, res, db, pathname, url, jso
   const advanceMatch = pathname.match(/^\/api\/farm-club\/admin\/advances\/([a-z0-9]+)$/);
   if (req.method === "PATCH" && advanceMatch) {
     const body = await readBody(req);
-    const tx = db.prepare("SELECT * FROM advance_transactions WHERE id = ?").get(advanceMatch[1]);
+    let tx = db.prepare("SELECT * FROM advance_transactions WHERE id = ?").get(advanceMatch[1]);
     if (!tx) return reply(json, res, 404, { error: "Transaction not found." });
+    if (body.amountPkr != null || body.reference != null || body.notes != null) {
+      if (tx.status !== "pending") return reply(json, res, 422, { error: "Only a pending advance can be edited. Verify or leave the recorded amount unchanged." });
+      const amount = body.amountPkr == null ? tx.amount_pkr : money(body.amountPkr);
+      if (amount < 1) return reply(json, res, 422, { error: "Enter a valid advance amount." });
+      db.prepare("UPDATE advance_transactions SET amount_pkr = ?, reference = ?, notes = ? WHERE id = ?").run(
+        amount,
+        body.reference == null ? tx.reference : (String(body.reference).trim().slice(0, 80) || null),
+        body.notes == null ? tx.notes : (String(body.notes).trim().slice(0, 200) || null),
+        tx.id,
+      );
+      tx = db.prepare("SELECT * FROM advance_transactions WHERE id = ?").get(tx.id);
+    }
     if (body.verify && tx.status === "pending" && tx.kind === "advance_received") {
       db.prepare("UPDATE advance_transactions SET status = 'verified' WHERE id = ?").run(tx.id);
       const account = db.prepare("SELECT * FROM customer_advances WHERE farmer_id = ?").get(tx.farmer_id) || { balance_pkr: 0, promo_credit_pkr: 0 };

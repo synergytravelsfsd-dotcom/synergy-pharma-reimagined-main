@@ -298,8 +298,18 @@ export async function handleRetentionRequest({ req, res, db, pathname, json, rea
   const loyaltyMatch = pathname.match(/^\/api\/farm-club\/admin\/loyalty\/([a-z0-9]+)$/);
   if (req.method === "PATCH" && loyaltyMatch) {
     const body = await readBody(req);
-    const tx = db.prepare("SELECT * FROM loyalty_transactions WHERE id = ?").get(loyaltyMatch[1]);
+    let tx = db.prepare("SELECT * FROM loyalty_transactions WHERE id = ?").get(loyaltyMatch[1]);
     if (!tx) return reply(json, res, 404, { error: "Reward transaction not found." });
+    if ((body.amountPkr != null || body.notes != null) && tx.status === "pending") {
+      const amount = body.amountPkr == null ? tx.amount_pkr : money(body.amountPkr);
+      if (amount < 1) return reply(json, res, 422, { error: "Enter a valid reward amount." });
+      db.prepare("UPDATE loyalty_transactions SET amount_pkr = ?, notes = ? WHERE id = ?").run(
+        amount,
+        body.notes == null ? tx.notes : (String(body.notes).trim().slice(0, 200) || null),
+        tx.id,
+      );
+      tx = db.prepare("SELECT * FROM loyalty_transactions WHERE id = ?").get(tx.id);
+    }
     if (body.approve && tx.status === "pending" && tx.kind === "earned") {
       ensureAccount(db, tx.farmer_id);
       db.prepare("UPDATE loyalty_transactions SET status = 'approved', expires_at = ? WHERE id = ?").run(body.expiresAt || null, tx.id);
@@ -363,8 +373,20 @@ export async function handleRetentionRequest({ req, res, db, pathname, json, rea
   const renewalMatch = pathname.match(/^\/api\/farm-club\/admin\/renewals\/([a-z0-9]+)$/);
   if (req.method === "PATCH" && renewalMatch) {
     const body = await readBody(req);
-    const renewal = db.prepare("SELECT * FROM membership_renewals WHERE id = ?").get(renewalMatch[1]);
+    let renewal = db.prepare("SELECT * FROM membership_renewals WHERE id = ?").get(renewalMatch[1]);
     if (!renewal) return reply(json, res, 404, { error: "Renewal not found." });
+    if (body.planId != null || body.paymentReference != null || body.status != null) {
+      const planId = body.planId != null ? String(body.planId).trim() : renewal.plan_id;
+      if (!db.prepare("SELECT id FROM plans WHERE id = ?").get(planId)) return reply(json, res, 422, { error: "Select a valid membership plan." });
+      const status = ["pending_payment", "pending_confirmation", "confirmed", "rejected"].includes(body.status) ? body.status : renewal.status;
+      db.prepare("UPDATE membership_renewals SET plan_id = ?, payment_reference = ?, status = ? WHERE id = ?").run(
+        planId,
+        body.paymentReference == null ? renewal.payment_reference : (String(body.paymentReference).trim().slice(0, 80) || null),
+        status,
+        renewal.id,
+      );
+      renewal = db.prepare("SELECT * FROM membership_renewals WHERE id = ?").get(renewal.id);
+    }
     if (body.confirm) {
       if (renewal.status === "pending_payment" && !renewal.payment_reference) {
         return reply(json, res, 422, { error: "A paid renewal needs a bank reference before confirmation." });

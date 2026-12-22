@@ -397,9 +397,42 @@ if ($method === "PATCH" && preg_match('#^/admin/farmers/([a-z0-9]+)$#', $path, $
   $planId = $body["membershipPlanId"] ?? $farmer["membership_plan_id"];
   $status = $body["membershipStatus"] ?? $farmer["membership_status"];
   if (!empty($body["confirmPayment"]) && $planId !== "basic") $status = "active";
-  $expires = $status === "active" ? gmdate("c", time() + 365 * 24 * 3600) : $farmer["membership_expires_at"];
-  $db->prepare("UPDATE farmers SET verification_status = ?, membership_plan_id = ?, membership_status = ?, membership_expires_at = ? WHERE id = ?")
-    ->execute([$verification, $planId, $status, $expires, $farmer["id"]]);
+  $expires = array_key_exists("membershipExpiresAt", $body) ? ($body["membershipExpiresAt"] ?: null) : ($status === "active" && $farmer["membership_status"] !== "active" ? gmdate("c", time() + 365 * 24 * 3600) : $farmer["membership_expires_at"]);
+  $fullName = array_key_exists("fullName", $body) ? trim((string)$body["fullName"]) : $farmer["full_name"];
+  $farmName = array_key_exists("farmName", $body) ? trim((string)$body["farmName"]) : $farmer["farm_name"];
+  $mobile = $farmer["mobile"];
+  if (array_key_exists("mobile", $body)) {
+    $mobile = normalize_pk_mobile((string)$body["mobile"]);
+    if (!$mobile) json_out(422, ["error" => "Enter a valid Pakistani mobile number."]);
+    $dup = $db->prepare("SELECT id FROM farmers WHERE mobile = ? AND id != ?");
+    $dup->execute([$mobile, $farmer["id"]]);
+    if ($dup->fetch()) json_out(409, ["error" => "Another farm already uses this mobile number."]);
+  }
+  if ($fullName === "" || $farmName === "") json_out(422, ["error" => "Farmer name and farm name are required."]);
+  $category = array_key_exists("farmCategory", $body) ? (string)$body["farmCategory"] : $farmer["farm_category"];
+  if (!in_array($category, ["poultry", "dairy_livestock"], true)) json_out(422, ["error" => "Select poultry or dairy / livestock."]);
+  $db->prepare("UPDATE farmers SET full_name = ?, farm_name = ?, mobile = ?, whatsapp = ?, email = ?, province = ?, district = ?, city = ?, farm_address = ?, farm_category = ?, farm_capacity = ?, purchasing_requirements = ?, preferred_contact = ?, requested_plan_id = ?, verification_status = ?, membership_plan_id = ?, membership_status = ?, membership_expires_at = ? WHERE id = ?")
+    ->execute([
+      $fullName,
+      $farmName,
+      $mobile,
+      array_key_exists("whatsapp", $body) ? (normalize_pk_mobile((string)$body["whatsapp"]) ?: trim((string)$body["whatsapp"])) : $farmer["whatsapp"],
+      array_key_exists("email", $body) ? trim((string)$body["email"]) : $farmer["email"],
+      array_key_exists("province", $body) ? trim((string)$body["province"]) : $farmer["province"],
+      array_key_exists("district", $body) ? trim((string)$body["district"]) : $farmer["district"],
+      array_key_exists("city", $body) ? trim((string)$body["city"]) : $farmer["city"],
+      array_key_exists("farmAddress", $body) ? trim((string)$body["farmAddress"]) : $farmer["farm_address"],
+      $category,
+      array_key_exists("farmCapacity", $body) ? trim((string)$body["farmCapacity"]) : $farmer["farm_capacity"],
+      array_key_exists("purchasingRequirements", $body) ? trim((string)$body["purchasingRequirements"]) : $farmer["purchasing_requirements"],
+      array_key_exists("preferredContact", $body) ? trim((string)$body["preferredContact"]) : $farmer["preferred_contact"],
+      array_key_exists("requestedPlanId", $body) ? trim((string)$body["requestedPlanId"]) : $farmer["requested_plan_id"],
+      $verification,
+      $planId,
+      $status,
+      $expires,
+      $farmer["id"],
+    ]);
   if (!empty($body["confirmPayment"]) && $planId !== "basic") notify_farmer($db, $farmer["id"], "Membership payment confirmed", "Your paid Farm Club membership is now active.", "renewal");
   if (($body["verificationStatus"] ?? "") === "verified") notify_farmer($db, $farmer["id"], "Farm verified", "Synergy has verified your farm. You can now submit commercial reservations.", "account");
   $stmt->execute([$farmer["id"]]);
@@ -430,8 +463,10 @@ if ($method === "PATCH" && preg_match('#^/admin/plans/([a-z]+)$#', $path, $m)) {
   $price = array_key_exists("pricePkr", $body) && $body["pricePkr"] !== "" && $body["pricePkr"] !== null ? (int)$body["pricePkr"] : null;
   if (($body["pricePkr"] ?? null) === 0 || ($body["pricePkr"] ?? null) === "0") $price = 0;
   $billing = $body["billing"] ?? ($price === 0 ? "Free" : ($price === null ? "Negotiated" : "Rs " . number_format($price) . " / year"));
-  $db->prepare("UPDATE plans SET price_pkr = ?, billing = ?, summary = ? WHERE id = ?")
-    ->execute([$price, $billing, $body["summary"] ?? $plan["summary"], $plan["id"]]);
+  $name = trim((string)($body["name"] ?? $plan["name"]));
+  if ($name === "") json_out(422, ["error" => "Plan name is required."]);
+  $db->prepare("UPDATE plans SET name = ?, price_pkr = ?, billing = ?, summary = ? WHERE id = ?")
+    ->execute([$name, $price, $billing, $body["summary"] ?? $plan["summary"], $plan["id"]]);
   $stmt->execute([$plan["id"]]);
   json_out(200, ["plan" => plan_row($stmt->fetch(PDO::FETCH_ASSOC))]);
 }

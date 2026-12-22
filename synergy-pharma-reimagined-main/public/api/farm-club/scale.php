@@ -378,6 +378,20 @@ function handle_scale_request(PDO $db, string $method, string $path, ?array $adm
     json_out(201, ["territory" => $stmt->fetch(PDO::FETCH_ASSOC)]);
   }
 
+  if ($method === "PATCH" && preg_match('#^/admin/regions/([a-z0-9_]+)$#', $path, $m)) {
+    $body = body_json();
+    $stmt = $db->prepare("SELECT * FROM territories WHERE id = ?");
+    $stmt->execute([$m[1]]);
+    $territory = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$territory) json_out(404, ["error" => "Territory not found."]);
+    $name = array_key_exists("name", $body) ? substr(trim((string)$body["name"]), 0, 80) : $territory["name"];
+    $active = array_key_exists("active", $body) ? (!empty($body["active"]) ? 1 : 0) : (int)$territory["active"];
+    if ($name === "") json_out(422, ["error" => "Enter a territory name."]);
+    $db->prepare("UPDATE territories SET name = ?, active = ? WHERE id = ?")->execute([$name, $active, $territory["id"]]);
+    $stmt->execute([$territory["id"]]);
+    json_out(200, ["territory" => $stmt->fetch(PDO::FETCH_ASSOC)]);
+  }
+
   if ($method === "POST" && $path === "/admin/regions/districts") {
     $body = body_json();
     $stmt = $db->prepare("SELECT * FROM territories WHERE id = ?");
@@ -401,6 +415,24 @@ function handle_scale_request(PDO $db, string $method, string $path, ?array $adm
     $stmt = $db->prepare("SELECT * FROM sales_officers WHERE id = ?");
     $stmt->execute([$officerId]);
     json_out(201, ["officer" => $stmt->fetch(PDO::FETCH_ASSOC)]);
+  }
+
+  if ($method === "PATCH" && preg_match('#^/admin/officers/([a-z0-9]+)$#', $path, $m)) {
+    $body = body_json();
+    $stmt = $db->prepare("SELECT * FROM sales_officers WHERE id = ?");
+    $stmt->execute([$m[1]]);
+    $officer = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$officer) json_out(404, ["error" => "Sales officer not found."]);
+    $name = array_key_exists("name", $body) ? substr(trim((string)$body["name"]), 0, 80) : $officer["name"];
+    $territoryId = $body["territoryId"] ?? $officer["territory_id"];
+    $territoryStmt = $db->prepare("SELECT * FROM territories WHERE id = ?");
+    $territoryStmt->execute([$territoryId]);
+    if ($name === "" || !$territoryStmt->fetch()) json_out(422, ["error" => "Enter a sales officer name and territory."]);
+    $active = array_key_exists("active", $body) ? (!empty($body["active"]) ? 1 : 0) : (int)$officer["active"];
+    $db->prepare("UPDATE sales_officers SET name = ?, mobile = ?, territory_id = ?, active = ? WHERE id = ?")
+      ->execute([$name, array_key_exists("mobile", $body) ? (trim((string)$body["mobile"]) ?: null) : $officer["mobile"], $territoryId, $active, $officer["id"]]);
+    $stmt->execute([$officer["id"]]);
+    json_out(200, ["officer" => $stmt->fetch(PDO::FETCH_ASSOC)]);
   }
 
   if ($method === "PATCH" && $path === "/admin/assignments") {
@@ -574,6 +606,34 @@ function handle_scale_request(PDO $db, string $method, string $path, ?array $adm
     json_out(201, ["staff" => $stmt->fetch(PDO::FETCH_ASSOC)]);
   }
 
+  if ($method === "PATCH" && preg_match('#^/admin/staff/([a-z0-9]+)$#', $path, $m)) {
+    if ($role !== "super_administrator") json_out(403, ["error" => "Only a super administrator can edit staff accounts."]);
+    $body = body_json();
+    $stmt = $db->prepare("SELECT * FROM staff_users WHERE id = ?");
+    $stmt->execute([$m[1]]);
+    $staff = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$staff) json_out(404, ["error" => "Staff account not found."]);
+    $username = array_key_exists("username", $body) ? substr(trim((string)$body["username"]), 0, 40) : $staff["username"];
+    $staffRole = in_array($body["role"] ?? "", ["super_administrator", "ceo", "finance", "sales", "procurement", "regulatory", "technical_support", "customer_support"], true) ? $body["role"] : $staff["role"];
+    $active = array_key_exists("active", $body) ? (!empty($body["active"]) ? 1 : 0) : (int)$staff["active"];
+    if ($username === "") json_out(422, ["error" => "Enter a staff username."]);
+    $dup = $db->prepare("SELECT id FROM staff_users WHERE username = ? AND id != ?");
+    $dup->execute([$username, $staff["id"]]);
+    if ($dup->fetch()) json_out(409, ["error" => "Another staff account already uses this username."]);
+    $password = (string)($body["password"] ?? "");
+    if ($password !== "" && strlen($password) < 8) json_out(422, ["error" => "Staff password must be at least 8 characters."]);
+    if ($password !== "") {
+      $db->prepare("UPDATE staff_users SET username = ?, role = ?, active = ?, password_hash = ? WHERE id = ?")
+        ->execute([$username, $staffRole, $active, password_hash($password, PASSWORD_DEFAULT), $staff["id"]]);
+    } else {
+      $db->prepare("UPDATE staff_users SET username = ?, role = ?, active = ? WHERE id = ?")
+        ->execute([$username, $staffRole, $active, $staff["id"]]);
+    }
+    $stmt = $db->prepare("SELECT id, username, role, active, created_at FROM staff_users WHERE id = ?");
+    $stmt->execute([$staff["id"]]);
+    json_out(200, ["staff" => $stmt->fetch(PDO::FETCH_ASSOC)]);
+  }
+
   if ($method === "GET" && $path === "/admin/tickets") {
     json_out(200, ["tickets" => $db->query("SELECT support_tickets.*, farmers.membership_number, farmers.farm_name FROM support_tickets JOIN farmers ON farmers.id = support_tickets.farmer_id ORDER BY support_tickets.created_at DESC")->fetchAll(PDO::FETCH_ASSOC)]);
   }
@@ -585,8 +645,12 @@ function handle_scale_request(PDO $db, string $method, string $path, ?array $adm
     $ticket = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$ticket) json_out(404, ["error" => "Ticket not found."]);
     $status = in_array($body["status"] ?? "", ["open", "in_progress", "closed"], true) ? $body["status"] : $ticket["status"];
-    $db->prepare("UPDATE support_tickets SET status = ? WHERE id = ?")->execute([$status, $ticket["id"]]);
-    notify_farmer($db, $ticket["farmer_id"], "Support update", "Your support request \"" . $ticket["subject"] . "\" is now " . str_replace("_", " ", $status) . ".", "support");
+    $kind = in_array($body["kind"] ?? "", ["technical", "commercial", "order", "account"], true) ? $body["kind"] : $ticket["kind"];
+    $subject = array_key_exists("subject", $body) ? substr(trim((string)$body["subject"]), 0, 160) : $ticket["subject"];
+    $text = array_key_exists("body", $body) ? substr(trim((string)$body["body"]), 0, 4000) : $ticket["body"];
+    if ($subject === "" || $text === "") json_out(422, ["error" => "Enter a ticket subject and details."]);
+    $db->prepare("UPDATE support_tickets SET kind = ?, subject = ?, body = ?, status = ? WHERE id = ?")->execute([$kind, $subject, $text, $status, $ticket["id"]]);
+    notify_farmer($db, $ticket["farmer_id"], "Support update", "Your support request \"" . $subject . "\" is now " . str_replace("_", " ", $status) . ".", "support");
     $stmt->execute([$ticket["id"]]);
     json_out(200, ["ticket" => $stmt->fetch(PDO::FETCH_ASSOC)]);
   }

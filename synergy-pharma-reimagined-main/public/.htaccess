@@ -1,6 +1,13 @@
 RewriteEngine On
 RewriteBase /
 
+# Send visitors to the canonical HTTPS host.
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteRule ^ https://www.synergypharma.com.pk%{REQUEST_URI} [L,R=301]
+RewriteCond %{HTTP_HOST} ^synergypharma\.com\.pk$ [NC]
+RewriteRule ^ https://www.synergypharma.com.pk%{REQUEST_URI} [L,R=301]
+
 RewriteRule ^index\.html$ - [L]
 
 # Farm Club API. Pass the original path so PHP routing still works after rewrite.

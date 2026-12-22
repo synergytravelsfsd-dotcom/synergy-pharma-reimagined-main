@@ -3,5 +3,5 @@
 // Generate a hash with: php -r "echo password_hash('your-strong-password', PASSWORD_DEFAULT), PHP_EOL;"
 return [
   "admin_user" => "admin",
-  "admin_password_hash" => "",
+  "admin_password_hash" => '',
 ];

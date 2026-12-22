@@ -313,6 +313,17 @@ function handle_retention_request(PDO $db, string $method, string $path, ?array 
     $stmt->execute([$m[1]]);
     $tx = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$tx) json_out(404, ["error" => "Reward transaction not found."]);
+    if ((array_key_exists("amountPkr", $body) || array_key_exists("notes", $body)) && $tx["status"] === "pending") {
+      $amount = array_key_exists("amountPkr", $body) ? retention_money($body["amountPkr"]) : (int)$tx["amount_pkr"];
+      if ($amount < 1) json_out(422, ["error" => "Enter a valid reward amount."]);
+      $db->prepare("UPDATE loyalty_transactions SET amount_pkr = ?, notes = ? WHERE id = ?")->execute([
+        $amount,
+        array_key_exists("notes", $body) ? (substr(trim((string)$body["notes"]), 0, 200) ?: null) : $tx["notes"],
+        $tx["id"],
+      ]);
+      $stmt->execute([$tx["id"]]);
+      $tx = $stmt->fetch(PDO::FETCH_ASSOC);
+    }
     if (!empty($body["approve"]) && $tx["status"] === "pending" && $tx["kind"] === "earned") {
       retention_ensure_account($db, $tx["farmer_id"]);
       $db->prepare("UPDATE loyalty_transactions SET status = 'approved', expires_at = ? WHERE id = ?")->execute([$body["expiresAt"] ?? null, $tx["id"]]);
@@ -372,6 +383,21 @@ function handle_retention_request(PDO $db, string $method, string $path, ?array 
     $stmt->execute([$m[1]]);
     $renewal = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$renewal) json_out(404, ["error" => "Renewal not found."]);
+    if (array_key_exists("planId", $body) || array_key_exists("paymentReference", $body) || array_key_exists("status", $body)) {
+      $planId = array_key_exists("planId", $body) ? trim((string)$body["planId"]) : $renewal["plan_id"];
+      $planStmt = $db->prepare("SELECT id FROM plans WHERE id = ?");
+      $planStmt->execute([$planId]);
+      if (!$planStmt->fetch()) json_out(422, ["error" => "Select a valid membership plan."]);
+      $status = in_array($body["status"] ?? "", ["pending_payment", "pending_confirmation", "confirmed", "rejected"], true) ? $body["status"] : $renewal["status"];
+      $db->prepare("UPDATE membership_renewals SET plan_id = ?, payment_reference = ?, status = ? WHERE id = ?")->execute([
+        $planId,
+        array_key_exists("paymentReference", $body) ? (substr(trim((string)$body["paymentReference"]), 0, 80) ?: null) : $renewal["payment_reference"],
+        $status,
+        $renewal["id"],
+      ]);
+      $stmt->execute([$renewal["id"]]);
+      $renewal = $stmt->fetch(PDO::FETCH_ASSOC);
+    }
     if (!empty($body["confirm"])) {
       if ($renewal["status"] === "pending_payment" && empty($renewal["payment_reference"])) {
         json_out(422, ["error" => "A paid renewal needs a bank reference before confirmation."]);

@@ -183,14 +183,14 @@ const Index = () => {
             <div>
               <SectionHeading
                 subtitle="Quality Assurance"
-                title="EU-Sourced Products, Global Standards"
-                description="Our products are sourced from certified European manufacturers, ensuring the highest quality standards and compliance with international regulations."
+                title="Named Manufacturers, Clear Supply"
+                description="Nutricet and biosecurity products are imported from France. DigeMax EE and Eucalypsol are imported from the Netherlands. Elenco Tox is imported from Portugal. Marketed veterinary medicines are manufactured in Pakistan."
                 centered={false}
                 light
               />
               <ul className="space-y-4">
                 {[
-                  { icon: Award, text: "GMP-certified European manufacturing partners", color: "text-accent" },
+                  { icon: Award, text: "Imported products name the manufacturer and the country of origin", color: "text-accent" },
                   { icon: Shield, text: "Rigorous quality control at every supply chain stage", color: "text-teal-light" },
                   { icon: Leaf, text: "Eco-friendly phytobiotic alternatives", color: "text-teal-light" },
                   { icon: Users, text: "Trusted by veterinarians and feed manufacturers", color: "text-accent" },
@@ -224,12 +224,12 @@ const Index = () => {
           />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
-              { name: "Elenco Louvavel", location: "Portugal", role: "Export & Outsourcing Partner", url: "https://www.elencolouvavel.com", color: "from-teal to-teal-light" },
+              { name: "Elenco Louvavel", location: "Portugal", role: "Exporter of Elenco Tox", url: "https://www.elencolouvavel.com", color: "from-teal to-teal-light" },
               { name: "Optifarm UK", location: "United Kingdom", role: "Official Representatives", url: "https://www.optifarm.co.uk", color: "from-accent to-gold-light" },
-              { name: "AHC Netherlands", location: "Netherlands", role: "Official Representatives", url: "https://www.ahcbv.com/", color: "from-violet to-violet-light" },
-              { name: "CEETAL", location: "France", role: "Import & Outsourcing Partner", url: "https://www.ceetal.com", color: "from-teal to-teal-light", website: "www.ceetal.com" },
-              { name: "Majestic Pharma", location: "FIEDMC Area, Faisalabad", role: "Toll Manufacturer", url: "https://majesticpharmapk.com", color: "from-accent to-gold-light" },
-              { name: "Inshal Pharma", location: "Rawat Industrial Zone, Islamabad", role: "Toll Manufacturer", url: "https://inshalpharma.com", color: "from-violet to-violet-light" },
+              { name: "AHC Netherlands", location: "Netherlands", role: "Manufacturer of DigeMax EE and Eucalypsol", url: "https://www.ahcbv.com/", color: "from-violet to-violet-light" },
+              { name: "CEETAL", location: "France", role: "Manufacturer of Nutricet and biosecurity products", url: "https://www.ceetal.com", color: "from-teal to-teal-light", website: "www.ceetal.com" },
+              { name: "Majestic Pharma", location: "FIEDMC Area, Faisalabad", role: "Manufacturer of Maji-TM 40, Menthromag-B and Teflor 23", url: "https://majesticpharmapk.com", color: "from-accent to-gold-light" },
+              { name: "Inshal Pharmaceuticals", location: "Rawat Industrial Zone, Islamabad", role: "Manufacturer of Teno Flox 50 and Mag Flush", url: "https://inshalpharma.com", color: "from-violet to-violet-light" },
             ].map((partner) => (
               <div key={partner.name} className="group bg-card rounded-xl overflow-hidden shadow-card border border-border hover:shadow-elevated transition-all duration-300">
                 <div className={`h-2 bg-gradient-to-r ${partner.color}`} />

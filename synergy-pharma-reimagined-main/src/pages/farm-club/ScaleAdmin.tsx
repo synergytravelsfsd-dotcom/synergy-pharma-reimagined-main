@@ -2,16 +2,17 @@ import { FormEvent, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { farmClubApi } from "@/lib/farmClub/api";
 import { formatPkr } from "@/lib/farmClub/money";
 import { STAFF_ROLES } from "@/lib/farmClub/reporting";
 import type { FarmProduct, Farmer, ManagementReport } from "@/lib/farmClub/types";
 
-type Territory = { id: string; name: string; registeredFarms: number; officers: Array<{ id: string; name: string }>; districts: Array<{ district: string }> };
+type Territory = { id: string; name: string; active?: number; registeredFarms: number; officers: Array<{ id: string; name: string; mobile?: string | null; territory_id?: string; active?: number }>; districts: Array<{ district: string }> };
 type Ambassador = { id: string; code: string; status: string; membership_number: string; farm_name: string };
 type Referral = { id: string; status: string; code: string; membership_number: string; farm_name: string };
-type Ticket = { id: string; subject: string; status: string; kind: string; membership_number: string; farm_name: string };
-type Staff = { id: string; username: string; role: string };
+type Ticket = { id: string; subject: string; body: string; status: string; kind: string; membership_number: string; farm_name: string };
+type Staff = { id: string; username: string; role: string; active?: number };
 
 const ScaleAdmin = () => {
   const [report, setReport] = useState<ManagementReport | null>(null);
@@ -29,6 +30,10 @@ const ScaleAdmin = () => {
   const [notice, setNotice] = useState("");
   const [city, setCity] = useState("");
   const [products, setProducts] = useState<FarmProduct[]>([]);
+  const [editingTerritoryId, setEditingTerritoryId] = useState("");
+  const [editingOfficerId, setEditingOfficerId] = useState("");
+  const [editingTicketId, setEditingTicketId] = useState("");
+  const [editingStaffId, setEditingStaffId] = useState("");
 
   const load = async (nextPeriod = period) => {
     const [reportResult, regionResult, ambassadorResult, referralResult, ticketResult, staffResult, farmerResult, analyticsResult, providerResult, productResult] = await Promise.all([
@@ -187,7 +192,57 @@ const ScaleAdmin = () => {
       <div className="bg-card border border-border rounded-xl p-5 shadow-card space-y-2">
         <h3 className="font-display text-xl">Regional coverage</h3>
         {territories.map((territory) => (
-          <p key={territory.id} className="text-sm">{territory.name}: {territory.registeredFarms} farms · {territory.officers.length} officers · {territory.districts.length} districts</p>
+          <div key={territory.id} className="space-y-2 border-b border-border/70 pb-3">
+            <div className="flex flex-wrap gap-2 items-center text-sm">
+              <span>{territory.name}: {territory.registeredFarms} farms · {territory.officers.length} officers · {territory.districts.length} districts{territory.active === 0 ? " · inactive" : ""}</span>
+              <Button size="sm" variant="outline" onClick={() => setEditingTerritoryId(editingTerritoryId === territory.id ? "" : territory.id)}>{editingTerritoryId === territory.id ? "Close edit" : "Edit"}</Button>
+            </div>
+            {editingTerritoryId === territory.id && (
+              <form
+                className="grid md:grid-cols-2 gap-2"
+                onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                  event.preventDefault();
+                  const data = new FormData(event.currentTarget);
+                  run(farmClubApi.adminUpdateRegion(territory.id, { name: data.get("name"), active: data.get("active") === "on" }), "Territory updated.").then(() => setEditingTerritoryId(""));
+                }}
+              >
+                <Input name="name" defaultValue={territory.name} required />
+                <label className="text-sm flex items-center gap-2"><input type="checkbox" name="active" defaultChecked={territory.active !== 0} /> Active</label>
+                <Button type="submit" size="sm" className="w-fit">Save territory</Button>
+              </form>
+            )}
+            {territory.officers.map((officer) => (
+              <div key={officer.id} className="pl-3 space-y-2">
+                <div className="flex flex-wrap gap-2 items-center text-sm">
+                  <span>{officer.name}{officer.mobile ? ` · ${officer.mobile}` : ""}{officer.active === 0 ? " · inactive" : ""}</span>
+                  <Button size="sm" variant="outline" onClick={() => setEditingOfficerId(editingOfficerId === officer.id ? "" : officer.id)}>{editingOfficerId === officer.id ? "Close edit" : "Edit officer"}</Button>
+                </div>
+                {editingOfficerId === officer.id && (
+                  <form
+                    className="grid md:grid-cols-2 gap-2"
+                    onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                      event.preventDefault();
+                      const data = new FormData(event.currentTarget);
+                      run(farmClubApi.adminUpdateOfficer(officer.id, {
+                        name: data.get("name"),
+                        mobile: data.get("mobile"),
+                        territoryId: data.get("territoryId"),
+                        active: data.get("active") === "on",
+                      }), "Sales officer updated.").then(() => setEditingOfficerId(""));
+                    }}
+                  >
+                    <Input name="name" defaultValue={officer.name} required />
+                    <Input name="mobile" defaultValue={officer.mobile || ""} />
+                    <select name="territoryId" defaultValue={officer.territory_id || territory.id} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                      {territories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                    <label className="text-sm flex items-center gap-2"><input type="checkbox" name="active" defaultChecked={officer.active !== 0} /> Active</label>
+                    <Button type="submit" size="sm" className="w-fit">Save officer</Button>
+                  </form>
+                )}
+              </div>
+            ))}
+          </div>
         ))}
       </div>
 
@@ -241,6 +296,8 @@ const ScaleAdmin = () => {
           <div key={referral.id} className="flex flex-wrap gap-2 items-center text-sm">
             <span>{referral.code} referred {referral.membership_number} · {referral.status}</span>
             <Button size="sm" variant="outline" onClick={() => run(farmClubApi.adminUpdateReferral(referral.id, { status: "verified" }), "Referral verified.")}>Verify referral</Button>
+            <Button size="sm" variant="outline" onClick={() => run(farmClubApi.adminUpdateReferral(referral.id, { status: "pending" }), "Referral set back to pending.")}>Mark pending</Button>
+            <Button size="sm" variant="outline" onClick={() => run(farmClubApi.adminUpdateReferral(referral.id, { status: "rejected" }), "Referral rejected.")}>Reject</Button>
           </div>
         ))}
       </div>
@@ -364,9 +421,43 @@ const ScaleAdmin = () => {
         <h3 className="font-display text-xl">Support tickets</h3>
         {!tickets.length && <p className="text-sm text-muted-foreground">No support tickets yet.</p>}
         {tickets.map((ticket) => (
-          <div key={ticket.id} className="flex flex-wrap gap-2 items-center text-sm">
-            <span>{ticket.membership_number} · {ticket.kind} · {ticket.subject} · {ticket.status}</span>
-            <Button size="sm" variant="outline" onClick={() => run(farmClubApi.adminUpdateTicket(ticket.id, { status: "closed" }), "Ticket closed.")}>Close</Button>
+          <div key={ticket.id} className="space-y-2 border-b border-border/70 pb-3">
+            <div className="flex flex-wrap gap-2 items-center text-sm">
+              <span>{ticket.membership_number} · {ticket.kind} · {ticket.subject} · {ticket.status}</span>
+              <Button size="sm" variant="outline" onClick={() => setEditingTicketId(editingTicketId === ticket.id ? "" : ticket.id)}>{editingTicketId === ticket.id ? "Close edit" : "Edit"}</Button>
+              <Button size="sm" variant="outline" onClick={() => run(farmClubApi.adminUpdateTicket(ticket.id, { status: "in_progress" }), "Ticket marked in progress.")}>In progress</Button>
+              <Button size="sm" variant="outline" onClick={() => run(farmClubApi.adminUpdateTicket(ticket.id, { status: "closed" }), "Ticket closed.")}>Close</Button>
+            </div>
+            {editingTicketId === ticket.id && (
+              <form
+                className="space-y-2"
+                onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                  event.preventDefault();
+                  const data = new FormData(event.currentTarget);
+                  run(farmClubApi.adminUpdateTicket(ticket.id, {
+                    kind: data.get("kind"),
+                    subject: data.get("subject"),
+                    body: data.get("body"),
+                    status: data.get("status"),
+                  }), "Ticket updated.").then(() => setEditingTicketId(""));
+                }}
+              >
+                <select name="kind" defaultValue={ticket.kind} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                  <option value="technical">Technical</option>
+                  <option value="commercial">Commercial</option>
+                  <option value="order">Order</option>
+                  <option value="account">Account</option>
+                </select>
+                <Input name="subject" defaultValue={ticket.subject} required />
+                <Textarea name="body" defaultValue={ticket.body} required />
+                <select name="status" defaultValue={ticket.status} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                  <option value="open">Open</option>
+                  <option value="in_progress">In progress</option>
+                  <option value="closed">Closed</option>
+                </select>
+                <Button type="submit" size="sm">Save ticket</Button>
+              </form>
+            )}
           </div>
         ))}
       </div>
@@ -387,7 +478,38 @@ const ScaleAdmin = () => {
           {STAFF_ROLES.map((role) => <option key={role} value={role}>{role.replace(/_/g, " ")}</option>)}
         </select>
         <Button type="submit" size="sm">Create staff user</Button>
-        {staff.map((user) => <p key={user.id} className="text-sm">{user.username} · {user.role}</p>)}
+        {staff.map((user) => (
+          <div key={user.id} className="space-y-2">
+            <div className="flex flex-wrap gap-2 items-center text-sm">
+              <span>{user.username} · {user.role}{user.active === 0 ? " · inactive" : ""}</span>
+              <Button type="button" size="sm" variant="outline" onClick={() => setEditingStaffId(editingStaffId === user.id ? "" : user.id)}>{editingStaffId === user.id ? "Close edit" : "Edit"}</Button>
+            </div>
+            {editingStaffId === user.id && (
+              <div className="grid md:grid-cols-2 gap-2">
+                <Input id={`staff-username-${user.id}`} defaultValue={user.username} />
+                <select id={`staff-role-${user.id}`} defaultValue={user.role} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                  {STAFF_ROLES.map((role) => <option key={role} value={role}>{role.replace(/_/g, " ")}</option>)}
+                </select>
+                <Input id={`staff-password-${user.id}`} type="password" placeholder="New password, leave blank to keep" />
+                <label className="text-sm flex items-center gap-2"><input id={`staff-active-${user.id}`} type="checkbox" defaultChecked={user.active !== 0} /> Active</label>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="w-fit"
+                  onClick={() => {
+                    const username = (document.getElementById(`staff-username-${user.id}`) as HTMLInputElement | null)?.value;
+                    const role = (document.getElementById(`staff-role-${user.id}`) as HTMLSelectElement | null)?.value;
+                    const password = (document.getElementById(`staff-password-${user.id}`) as HTMLInputElement | null)?.value;
+                    const active = (document.getElementById(`staff-active-${user.id}`) as HTMLInputElement | null)?.checked;
+                    run(farmClubApi.adminUpdateStaff(user.id, { username, role, password, active }), "Staff account updated.").then(() => setEditingStaffId(""));
+                  }}
+                >
+                  Save staff changes
+                </Button>
+              </div>
+            )}
+          </div>
+        ))}
       </form>
     </div>
   );

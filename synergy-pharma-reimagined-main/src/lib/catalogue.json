@@ -25,8 +25,9 @@
     {
       "name": "Nutricet Hydrat",
       "category": "nutritional-supplements",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Ceetal Laboratoires CMPC, France",
+      "countryOfOrigin": "France",
+      "supplyStatement": "Imported from France. Manufactured by Ceetal Laboratoires CMPC, France. Imported and marketed by Synergy Pharma.",
       "packSize": "1 L and 5 L",
       "description": "Electrolyte and energy supplement for poultry.",
       "imagePath": "/products/nutricet-hydrat.jpg"
@@ -34,8 +35,9 @@
     {
       "name": "Nutricet AD3EK",
       "category": "nutritional-supplements",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Ceetal Laboratoires CMPC, France",
+      "countryOfOrigin": "France",
+      "supplyStatement": "Imported from France. Manufactured by Ceetal Laboratoires CMPC, France. Imported and marketed by Synergy Pharma.",
       "packSize": "1 L and 5 L",
       "description": "Vitamin supplement for poultry.",
       "imagePath": "/products/nutricet-ad3ek.jpg"
@@ -43,8 +45,9 @@
     {
       "name": "Nutricet Livit",
       "category": "nutritional-supplements",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Ceetal Laboratoires CMPC, France",
+      "countryOfOrigin": "France",
+      "supplyStatement": "Imported from France. Manufactured by Ceetal Laboratoires CMPC, France. Imported and marketed by Synergy Pharma.",
       "packSize": "1 L and 5 L",
       "description": "Dietary food supplement with vitamin and mineral support for poultry.",
       "imagePath": "/products/nutricet-livit.jpg"
@@ -52,8 +55,9 @@
     {
       "name": "Nutricet Selen",
       "category": "nutritional-supplements",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Ceetal Laboratoires CMPC, France",
+      "countryOfOrigin": "France",
+      "supplyStatement": "Imported from France. Manufactured by Ceetal Laboratoires CMPC, France. Imported and marketed by Synergy Pharma.",
       "packSize": "1 L and 5 L",
       "description": "Complementary feed for bovine and poultry with selenium and vitamins E and C.",
       "imagePath": "/products/nutricet-selen.jpg"
@@ -61,8 +65,9 @@
     {
       "name": "Nutricet Ligo",
       "category": "nutritional-supplements",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Ceetal Laboratoires CMPC, France",
+      "countryOfOrigin": "France",
+      "supplyStatement": "Imported from France. Manufactured by Ceetal Laboratoires CMPC, France. Imported and marketed by Synergy Pharma.",
       "packSize": "1 L and 5 L",
       "description": "Complementary feed for bovine and poultry supporting bone development and mineral nutrition.",
       "imagePath": "/products/nutricet-ligo.jpg"
@@ -70,8 +75,9 @@
     {
       "name": "Agri'Germ 1510",
       "category": "biosecurity",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Ceetal Laboratoires CMPC, France",
+      "countryOfOrigin": "France",
+      "supplyStatement": "Imported from France. Manufactured by Ceetal Laboratoires CMPC, France. Imported and marketed by Synergy Pharma.",
       "packSize": "1 L and 5 L",
       "description": "Farm disinfectant labelled free from formaldehyde.",
       "imagePath": "/products/agrigerm-1510.jpg"
@@ -79,8 +85,9 @@
     {
       "name": "AquaCEET PP + Dosatron",
       "category": "biosecurity",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Ceetal Laboratoires CMPC, France",
+      "countryOfOrigin": "France",
+      "supplyStatement": "Imported from France. Manufactured by Ceetal Laboratoires CMPC, France. Imported and marketed by Synergy Pharma.",
       "packSize": "1 L and 5 L",
       "description": "Water sanitization and acidification product for poultry drinking water.",
       "imagePath": "/products/aquaceet-pp.jpg"
@@ -88,8 +95,9 @@
     {
       "name": "Abreuval Tablet",
       "category": "biosecurity",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Ceetal Laboratoires CMPC, France",
+      "countryOfOrigin": "France",
+      "supplyStatement": "Imported from France. Manufactured by Ceetal Laboratoires CMPC, France. Imported and marketed by Synergy Pharma.",
       "packSize": "800 g and 2.5 kg",
       "description": "Drinking water disinfection tablets for poultry and livestock.",
       "imagePath": "/products/abreuval-tablet.jpg"
@@ -97,8 +105,9 @@
     {
       "name": "Nutricet Liver",
       "category": "nutritional-supplements",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Ceetal Laboratoires CMPC, France",
+      "countryOfOrigin": "France",
+      "supplyStatement": "Imported from France. Manufactured by Ceetal Laboratoires CMPC, France. Imported and marketed by Synergy Pharma.",
       "packSize": "1 L and 5 L",
       "description": "Complementary feed for bovine and poultry labelled for liver support.",
       "imagePath": "/products/nutricet-liver.jpg"
@@ -106,8 +115,9 @@
     {
       "name": "DigeMax EE",
       "category": "phytobiotics",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Animal Health Concepts (AHC), Netherlands",
+      "countryOfOrigin": "Netherlands",
+      "supplyStatement": "Manufactured by Animal Health Concepts (AHC), Netherlands. Imported and distributed by Synergy Pharma.",
       "packSize": "1 L and 5 L",
       "description": "Digestive enzyme supplement for poultry and livestock.",
       "imagePath": "/products/digemax-ee.jpg"
@@ -115,8 +125,9 @@
     {
       "name": "Nutricet Tox",
       "category": "nutritional-supplements",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Ceetal Laboratoires CMPC, France",
+      "countryOfOrigin": "France",
+      "supplyStatement": "Imported from France. Manufactured by Ceetal Laboratoires CMPC, France. Imported and marketed by Synergy Pharma.",
       "packSize": "1 L and 5 L",
       "description": "Complementary feed for poultry and livestock labelled for gut health and drinking-water hygiene.",
       "imagePath": "/products/nutricet-tox.jpg"
@@ -124,17 +135,19 @@
     {
       "name": "Elenco Tox",
       "category": "feed-additives",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Elenco Louvavel, Portugal",
+      "countryOfOrigin": "Portugal",
+      "supplyStatement": "Exported by Elenco Louvavel, Portugal. Imported and marketed by Synergy Pharma.",
       "packSize": "25 kg",
-      "description": "Toxin binder and liver protector. Synergy Pharma is the exclusive importer and distributor in Pakistan.",
+      "description": "Toxin binder and liver protector.",
       "imagePath": "/products/elenco-tox.jpg"
     },
     {
       "name": "Eucalypsol",
       "category": "phytobiotics",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Animal Health Concepts (AHC), Netherlands",
+      "countryOfOrigin": "Netherlands",
+      "supplyStatement": "Manufactured by Animal Health Concepts (AHC), Netherlands. Imported and distributed by Synergy Pharma.",
       "packSize": "1 L and 5 L",
       "description": "Poultry respiratory health solution labelled as a eucalyptus-based product.",
       "imagePath": "/products/eucalypsol.jpg"
@@ -142,8 +155,9 @@
     {
       "name": "Maji-TM 40",
       "category": "veterinary-medicines",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Majestic Pharma, Pakistan",
+      "countryOfOrigin": "Pakistan",
+      "supplyStatement": "Manufactured by Majestic Pharma, Pakistan. Marketed by Synergy Pharma, Pakistan.",
       "packSize": "1 kg",
       "description": "Oral water soluble powder. For veterinary use only.",
       "imagePath": "/products/maji-tm-40.jpg"
@@ -151,8 +165,9 @@
     {
       "name": "Teno Flox 50 Liquid",
       "category": "veterinary-medicines",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Inshal Pharmaceuticals, Pakistan",
+      "countryOfOrigin": "Pakistan",
+      "supplyStatement": "Manufactured by Inshal Pharmaceuticals, Pakistan. Marketed by Synergy Pharma.",
       "packSize": "1 L",
       "description": "Liquid veterinary product marketed by Synergy Pharma.",
       "imagePath": "/products/teno-flox-50.jpg"
@@ -160,8 +175,9 @@
     {
       "name": "Menthromag-B",
       "category": "veterinary-medicines",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Majestic Pharma, Pakistan",
+      "countryOfOrigin": "Pakistan",
+      "supplyStatement": "Manufactured by Majestic Pharma, Pakistan. Marketed by Synergy Pharma, Pakistan.",
       "packSize": "1 L",
       "description": "Oral liquid. For veterinary use only.",
       "imagePath": "/products/menthomag-b.jpg"
@@ -169,8 +185,9 @@
     {
       "name": "Mag Flush Powder",
       "category": "veterinary-medicines",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Inshal Pharmaceuticals, Pakistan",
+      "countryOfOrigin": "Pakistan",
+      "supplyStatement": "Manufactured by Inshal Pharmaceuticals, Pakistan. Marketed by Synergy Pharma.",
       "packSize": "1 kg",
       "description": "Powder for poultry use only. Label lists frusemide, sodium chloride, magnesium sulphate and calcium carbonate.",
       "imagePath": "/products/mag-flush.jpg"
@@ -178,8 +195,9 @@
     {
       "name": "Teflor 23 Liquid",
       "category": "veterinary-medicines",
-      "manufacturerName": "Synergy Pharma",
-      "countryOfOrigin": "To be confirmed",
+      "manufacturerName": "Majestic Pharma, Pakistan",
+      "countryOfOrigin": "Pakistan",
+      "supplyStatement": "Manufactured by Majestic Pharma, Pakistan. Marketed by Synergy Pharma, Pakistan.",
       "packSize": "1 L",
       "description": "Broad spectrum antibiotic liquid. For veterinary use only.",
       "imagePath": "/products/teflor-23.jpg"

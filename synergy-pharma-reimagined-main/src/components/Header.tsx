@@ -50,13 +50,13 @@ const Header = () => {
           />
         </Link>
 
-        <nav className="hidden xl:flex items-center gap-0.5">
+        <nav className="hidden xl:flex items-center gap-0.5 min-w-0">
           {navItems.map((item) => (
             item.path === "/farm-club" ? (
               <div key={item.path} className="relative group">
                 <Link
                   to={item.path}
-                  className={`px-3.5 py-2 text-sm font-semibold rounded-lg transition-all duration-200 inline-flex items-center gap-1 ${
+                  className={`px-2.5 xl:px-3 py-2 text-sm font-semibold rounded-lg transition-all duration-200 inline-flex items-center gap-1 whitespace-nowrap ${
                     location.pathname.startsWith("/farm-club")
                       ? "text-primary bg-accent/15"
                       : "text-foreground/80 hover:text-primary hover:bg-muted"
@@ -79,7 +79,7 @@ const Header = () => {
             <Link
               key={item.path}
               to={item.path}
-              className={`px-3.5 py-2 text-sm font-semibold rounded-lg transition-all duration-200 ${
+              className={`px-2.5 xl:px-3 py-2 text-sm font-semibold rounded-lg transition-all duration-200 whitespace-nowrap ${
                 isNavActive(item.path, location.pathname)
                   ? "text-primary bg-accent/15"
                   : "text-foreground/80 hover:text-primary hover:bg-muted"
@@ -91,18 +91,21 @@ const Header = () => {
           ))}
         </nav>
 
-        <div className="hidden xl:flex items-center gap-3">
-          <a href="tel:+923008562221" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <div className="hidden xl:flex items-center gap-2 2xl:gap-3 shrink-0">
+          <a href="tel:+923008562221" className="hidden 2xl:flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap">
             <Phone className="w-4 h-4" />
             +92 300 8562221
           </a>
+          <a href="tel:+923008562221" className="2xl:hidden p-2 text-muted-foreground hover:text-foreground transition-colors" aria-label="Call +92 300 8562221">
+            <Phone className="w-4 h-4" />
+          </a>
           <Link to="/contact">
-            <Button className="bg-accent text-accent-foreground hover:bg-gold-light font-semibold text-sm">
+            <Button className="bg-accent text-accent-foreground hover:bg-gold-light font-semibold text-sm whitespace-nowrap">
               Get in Touch
             </Button>
           </Link>
           <Button asChild variant="secondary" className="text-sm">
-            <a href="https://wa.me/923007672221" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5">
+            <a href="https://wa.me/923007672221" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 whitespace-nowrap">
               <MessageSquare className="w-4 h-4" />
               WhatsApp
             </a>

@@ -226,15 +226,30 @@ export async function handleContentRequest({ req, res, db, pathname, json, readB
     const body = await readBody(req);
     const article = db.prepare("SELECT * FROM knowledge_articles WHERE id = ?").get(articleMatch[1]);
     if (!article) return reply(json, res, 404, { error: "Article not found." });
+    const title = body.title != null ? String(body.title).trim().slice(0, 160) : article.title;
+    const category = CATEGORIES.includes(body.category) ? body.category : article.category;
+    const format = FORMATS.includes(body.format) ? body.format : article.format;
+    const contentKind = body.contentKind == null ? article.content_kind : (body.contentKind === "promotional" ? "promotional" : "technical");
+    const summary = body.summary != null ? String(body.summary).trim().slice(0, 300) : article.summary;
+    const text = body.body != null ? String(body.body).trim().slice(0, 8000) : article.body;
+    const mediaUrl = body.mediaUrl == null ? article.media_url : (String(body.mediaUrl).trim().slice(0, 300) || null);
+    if (!title || !category || !summary || !text) return reply(json, res, 422, { error: "Enter a title, category, summary and body." });
     const reviewerName = body.reviewerName != null ? String(body.reviewerName).trim().slice(0, 80) : article.reviewer_name;
     const reviewerQualification = body.reviewerQualification != null ? String(body.reviewerQualification).trim().slice(0, 80) : article.reviewer_qualification;
     let status = body.status || article.status;
     if (status === "published") {
-      const next = { ...article, reviewer_name: reviewerName, reviewer_qualification: reviewerQualification };
+      const next = { ...article, content_kind: contentKind, reviewer_name: reviewerName, reviewer_qualification: reviewerQualification };
       if (!canPublish(next)) return reply(json, res, 422, { error: "Technical articles can be published only after a qualified veterinary reviewer is recorded." });
     }
     if (!["draft", "pending_review", "published", "unpublished"].includes(status)) status = article.status;
-    db.prepare("UPDATE knowledge_articles SET reviewer_name = ?, reviewer_qualification = ?, reviewed_at = ?, status = ?, published_at = ? WHERE id = ?").run(
+    db.prepare("UPDATE knowledge_articles SET title = ?, category = ?, format = ?, content_kind = ?, summary = ?, body = ?, media_url = ?, reviewer_name = ?, reviewer_qualification = ?, reviewed_at = ?, status = ?, published_at = ? WHERE id = ?").run(
+      title,
+      category,
+      format,
+      contentKind,
+      summary,
+      text,
+      mediaUrl,
       reviewerName || null,
       reviewerQualification || null,
       reviewerName && reviewerQualification ? now() : article.reviewed_at,

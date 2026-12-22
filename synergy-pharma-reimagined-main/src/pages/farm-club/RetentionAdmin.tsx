@@ -15,6 +15,8 @@ const RetentionAdmin = () => {
   const [notice, setNotice] = useState("");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [editingRewardId, setEditingRewardId] = useState("");
+  const [editingRenewalId, setEditingRenewalId] = useState("");
 
   const load = async () => {
     const [loyaltyResult, renewalResult, bookingResult] = await Promise.all([
@@ -92,19 +94,40 @@ const RetentionAdmin = () => {
           <tbody>
             {transactions.length === 0 && <tr><td className="p-4 text-muted-foreground" colSpan={4}>No reward transactions yet.</td></tr>}
             {transactions.map((tx) => (
-              <tr key={tx.id} className="border-b">
+              <>
+              <tr key={tx.id} className="border-b align-top">
                 <td className="p-3">{tx.public_ref || tx.id}<div className="text-muted-foreground">{tx.kind}</div></td>
                 <td className="p-3">{formatPkr(tx.amount_pkr)}</td>
                 <td className="p-3">{tx.status}</td>
                 <td className="p-3 space-x-2">
                   {tx.status === "pending" && (
                     <>
+                      <Button size="sm" variant="outline" onClick={() => setEditingRewardId(editingRewardId === tx.id ? "" : tx.id)}>{editingRewardId === tx.id ? "Close edit" : "Edit"}</Button>
                       <Button size="sm" variant="outline" onClick={() => run(farmClubApi.adminUpdateLoyaltyTx(tx.id, { approve: true }), "Reward transaction approved.")}>Approve</Button>
                       <Button size="sm" variant="outline" onClick={() => run(farmClubApi.adminUpdateLoyaltyTx(tx.id, { reject: true }), "Reward transaction declined.")}>Decline</Button>
                     </>
                   )}
                 </td>
               </tr>
+              {editingRewardId === tx.id && (
+                <tr key={`${tx.id}-edit`} className="border-b">
+                  <td className="p-3" colSpan={4}>
+                    <form
+                      className="grid md:grid-cols-2 gap-3"
+                      onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                        event.preventDefault();
+                        const data = new FormData(event.currentTarget);
+                        run(farmClubApi.adminUpdateLoyaltyTx(tx.id, { amountPkr: data.get("amountPkr"), notes: data.get("notes") }), "Pending reward updated.").then(() => setEditingRewardId(""));
+                      }}
+                    >
+                      <div><Label>Amount PKR</Label><Input name="amountPkr" type="number" min={1} defaultValue={tx.amount_pkr} required /></div>
+                      <div><Label>Notes</Label><Input name="notes" defaultValue={tx.notes || ""} /></div>
+                      <Button type="submit" size="sm" className="w-fit">Save reward changes</Button>
+                    </form>
+                  </td>
+                </tr>
+              )}
+              </>
             ))}
           </tbody>
         </table>
@@ -116,11 +139,13 @@ const RetentionAdmin = () => {
           <tbody>
             {renewals.length === 0 && <tr><td className="p-4 text-muted-foreground" colSpan={4}>No renewal requests yet.</td></tr>}
             {renewals.map((renewal) => (
-              <tr key={renewal.id} className="border-b">
+              <>
+              <tr key={renewal.id} className="border-b align-top">
                 <td className="p-3">{renewal.farmer_id}<div className="text-muted-foreground">{renewal.payment_reference || "No bank reference"}</div></td>
                 <td className="p-3">{renewal.plan_id}</td>
                 <td className="p-3">{renewal.status.replace(/_/g, " ")}</td>
                 <td className="p-3 space-x-2">
+                  <Button size="sm" variant="outline" onClick={() => setEditingRenewalId(editingRenewalId === renewal.id ? "" : renewal.id)}>{editingRenewalId === renewal.id ? "Close edit" : "Edit"}</Button>
                   {renewal.status !== "confirmed" && renewal.status !== "rejected" && (
                     <>
                       <Button size="sm" variant="outline" onClick={() => run(farmClubApi.adminUpdateRenewal(renewal.id, { confirm: true }), "Renewal confirmed.")}>Confirm</Button>
@@ -129,6 +154,46 @@ const RetentionAdmin = () => {
                   )}
                 </td>
               </tr>
+              {editingRenewalId === renewal.id && (
+                <tr key={`${renewal.id}-edit`} className="border-b">
+                  <td className="p-3" colSpan={4}>
+                    <form
+                      className="grid md:grid-cols-3 gap-3"
+                      onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                        event.preventDefault();
+                        const data = new FormData(event.currentTarget);
+                        run(farmClubApi.adminUpdateRenewal(renewal.id, {
+                          planId: data.get("planId"),
+                          paymentReference: data.get("paymentReference"),
+                          status: data.get("status"),
+                        }), "Renewal updated.").then(() => setEditingRenewalId(""));
+                      }}
+                    >
+                      <div>
+                        <Label>Plan</Label>
+                        <select name="planId" defaultValue={renewal.plan_id} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                          <option value="basic">basic</option>
+                          <option value="plus">plus</option>
+                          <option value="professional">professional</option>
+                          <option value="strategic">strategic</option>
+                        </select>
+                      </div>
+                      <div><Label>Bank reference</Label><Input name="paymentReference" defaultValue={renewal.payment_reference || ""} /></div>
+                      <div>
+                        <Label>Status</Label>
+                        <select name="status" defaultValue={renewal.status} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                          <option value="pending_payment">Pending payment</option>
+                          <option value="pending_confirmation">Pending confirmation</option>
+                          <option value="confirmed">Confirmed</option>
+                          <option value="rejected">Rejected</option>
+                        </select>
+                      </div>
+                      <Button type="submit" size="sm" className="w-fit">Save renewal changes</Button>
+                    </form>
+                  </td>
+                </tr>
+              )}
+              </>
             ))}
           </tbody>
         </table>
@@ -142,6 +207,7 @@ const RetentionAdmin = () => {
               <p className="text-sm text-muted-foreground">Delivery: {(booking.deliveryStatus || "not_dispatched").replace(/_/g, " ")}</p>
             </div>
             <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => run(farmClubApi.adminUpdateDelivery(booking.id, "not_dispatched"), "Marked not dispatched.")}>Not dispatched</Button>
               <Button size="sm" variant="outline" onClick={() => run(farmClubApi.adminUpdateDelivery(booking.id, "dispatched"), "Marked dispatched.")}>Dispatched</Button>
               <Button size="sm" variant="outline" onClick={() => run(farmClubApi.adminUpdateDelivery(booking.id, "delivered"), "Marked delivered.")}>Delivered</Button>
             </div>

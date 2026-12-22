@@ -399,9 +399,43 @@ export async function handleFarmClubRequest(req, res) {
       const planId = body.membershipPlanId || farmer.membership_plan_id;
       let status = body.membershipStatus || farmer.membership_status;
       if (body.confirmPayment && planId !== "basic") status = "active";
-      const expires = status === "active" ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString() : farmer.membership_expires_at;
-      database.prepare("UPDATE farmers SET verification_status = ?, membership_plan_id = ?, membership_status = ?, membership_expires_at = ? WHERE id = ?")
-        .run(verification, planId, status, expires, farmer.id);
+      const expires = Object.prototype.hasOwnProperty.call(body, "membershipExpiresAt")
+        ? (body.membershipExpiresAt || null)
+        : (status === "active" && farmer.membership_status !== "active" ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString() : farmer.membership_expires_at);
+      const fullName = body.fullName != null ? String(body.fullName).trim() : farmer.full_name;
+      const farmName = body.farmName != null ? String(body.farmName).trim() : farmer.farm_name;
+      let mobile = farmer.mobile;
+      if (body.mobile != null) {
+        mobile = normalizePkMobile(body.mobile);
+        if (!mobile) return json(res, 422, { error: "Enter a valid Pakistani mobile number." });
+        const duplicate = database.prepare("SELECT id FROM farmers WHERE mobile = ? AND id != ?").get(mobile, farmer.id);
+        if (duplicate) return json(res, 409, { error: "Another farm already uses this mobile number." });
+      }
+      if (!fullName || !farmName) return json(res, 422, { error: "Farmer name and farm name are required." });
+      const category = body.farmCategory != null ? String(body.farmCategory) : farmer.farm_category;
+      if (!["poultry", "dairy_livestock"].includes(category)) return json(res, 422, { error: "Select poultry or dairy / livestock." });
+      database.prepare(`UPDATE farmers SET full_name = ?, farm_name = ?, mobile = ?, whatsapp = ?, email = ?, province = ?, district = ?, city = ?, farm_address = ?, farm_category = ?, farm_capacity = ?, purchasing_requirements = ?, preferred_contact = ?, requested_plan_id = ?, verification_status = ?, membership_plan_id = ?, membership_status = ?, membership_expires_at = ? WHERE id = ?`)
+        .run(
+          fullName,
+          farmName,
+          mobile,
+          body.whatsapp != null ? (normalizePkMobile(body.whatsapp) || String(body.whatsapp).trim()) : farmer.whatsapp,
+          body.email != null ? String(body.email).trim() : farmer.email,
+          body.province != null ? String(body.province).trim() : farmer.province,
+          body.district != null ? String(body.district).trim() : farmer.district,
+          body.city != null ? String(body.city).trim() : farmer.city,
+          body.farmAddress != null ? String(body.farmAddress).trim() : farmer.farm_address,
+          category,
+          body.farmCapacity != null ? String(body.farmCapacity).trim() : farmer.farm_capacity,
+          body.purchasingRequirements != null ? String(body.purchasingRequirements).trim() : farmer.purchasing_requirements,
+          body.preferredContact != null ? String(body.preferredContact).trim() : farmer.preferred_contact,
+          body.requestedPlanId != null ? String(body.requestedPlanId).trim() : farmer.requested_plan_id,
+          verification,
+          planId,
+          status,
+          expires,
+          farmer.id,
+        );
       if (body.confirmPayment && planId !== "basic") {
         notifyFarmer(database, farmer.id, "Membership payment confirmed", "Your paid Farm Club membership is now active.", "renewal");
       }
@@ -432,8 +466,10 @@ export async function handleFarmClubRequest(req, res) {
       if (!plan) return json(res, 404, { error: "Plan not found." });
       const price = body.pricePkr === null || body.pricePkr === "" ? null : Number(body.pricePkr);
       const billing = body.billing || (price === 0 ? "Free" : price == null ? "Negotiated" : `Rs ${Number(price).toLocaleString("en-PK")} / year`);
-      database.prepare("UPDATE plans SET price_pkr = ?, billing = ?, summary = ? WHERE id = ?")
-        .run(price, billing, body.summary || plan.summary, plan.id);
+      const name = String(body.name ?? plan.name).trim();
+      if (!name) return json(res, 422, { error: "Plan name is required." });
+      database.prepare("UPDATE plans SET name = ?, price_pkr = ?, billing = ?, summary = ? WHERE id = ?")
+        .run(name, price, billing, body.summary || plan.summary, plan.id);
       return json(res, 200, { plan: planRow(database.prepare("SELECT * FROM plans WHERE id = ?").get(plan.id)) });
     }
 

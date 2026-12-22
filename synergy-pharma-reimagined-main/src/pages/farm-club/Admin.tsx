@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FarmClubHero, FarmClubSubnav } from "@/components/farm-club/FarmClubLayout";
+import { Textarea } from "@/components/ui/textarea";
 import { farmClubApi } from "@/lib/farmClub/api";
 import type { MembershipPlan } from "@/lib/farmClub/constants";
 import type { Farmer } from "@/lib/farmClub/types";
@@ -22,6 +23,7 @@ const Admin = () => {
   const [category, setCategory] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [editingFarmerId, setEditingFarmerId] = useState("");
 
   const load = async (q = query, cat = category) => {
     const params = new URLSearchParams();
@@ -90,7 +92,7 @@ const Admin = () => {
     <div className="pt-24 min-h-screen">
       <Seo title="Farm Club Administration | Synergy Pharma" description="Protected Farm Club administration." path="/farm-club/admin" noIndex />
       <FarmClubSubnav />
-      <FarmClubHero eyebrow="Administration" title="Farm Club admin" description="Verify farms, assign memberships and update proposed plan pricing. Paid plans activate only after payment confirmation." />
+      <FarmClubHero eyebrow="Administration" title="Farm Club admin" description="Edit farm records, memberships, products and other Farm Club entries whenever needed. Paid plans activate only after payment confirmation." />
       <section className="py-16">
         <div className="container mx-auto px-4 lg:px-8 space-y-8">
           {loading && <p>Checking administrator session...</p>}
@@ -154,9 +156,95 @@ const Admin = () => {
                           <div className="text-muted-foreground">{farmer.verification_status}</div>
                         </td>
                         <td className="p-3 space-y-2">
+                          <Button size="sm" variant="outline" onClick={() => setEditingFarmerId(editingFarmerId === farmer.id ? "" : farmer.id)}>{editingFarmerId === farmer.id ? "Close edit" : "Edit"}</Button>
                           <Button size="sm" variant="outline" onClick={() => updateFarmer(farmer.id, { verificationStatus: "verified" })}>Verify farm</Button>
                           <Button size="sm" variant="outline" onClick={() => updateFarmer(farmer.id, { membershipPlanId: farmer.requested_plan_id, confirmPayment: true })}>Confirm payment</Button>
                           <Button size="sm" variant="outline" onClick={() => updateFarmer(farmer.id, { membershipStatus: "suspended" })}>Suspend</Button>
+                        </td>
+                      </tr>
+                    ))}
+                    {farmers.filter((farmer) => farmer.id === editingFarmerId).map((farmer) => (
+                      <tr key={`${farmer.id}-edit`} className="border-b border-border/70">
+                        <td className="p-3" colSpan={5}>
+                          <form
+                            className="grid md:grid-cols-2 gap-3"
+                            onSubmit={async (event) => {
+                              event.preventDefault();
+                              const data = new FormData(event.currentTarget);
+                              await updateFarmer(farmer.id, {
+                                fullName: data.get("fullName"),
+                                farmName: data.get("farmName"),
+                                mobile: data.get("mobile"),
+                                whatsapp: data.get("whatsapp"),
+                                email: data.get("email"),
+                                province: data.get("province"),
+                                district: data.get("district"),
+                                city: data.get("city"),
+                                farmAddress: data.get("farmAddress"),
+                                farmCategory: data.get("farmCategory"),
+                                farmCapacity: data.get("farmCapacity"),
+                                purchasingRequirements: data.get("purchasingRequirements"),
+                                preferredContact: data.get("preferredContact"),
+                                requestedPlanId: data.get("requestedPlanId"),
+                                membershipPlanId: data.get("membershipPlanId"),
+                                membershipStatus: data.get("membershipStatus"),
+                                verificationStatus: data.get("verificationStatus"),
+                                membershipExpiresAt: data.get("membershipExpiresAt") || null,
+                              });
+                              setEditingFarmerId("");
+                            }}
+                          >
+                            <div><Label>Farmer name</Label><Input name="fullName" defaultValue={farmer.full_name} required /></div>
+                            <div><Label>Farm name</Label><Input name="farmName" defaultValue={farmer.farm_name} required /></div>
+                            <div><Label>Mobile</Label><Input name="mobile" defaultValue={farmer.mobile} required /></div>
+                            <div><Label>WhatsApp</Label><Input name="whatsapp" defaultValue={farmer.whatsapp} required /></div>
+                            <div><Label>Email</Label><Input name="email" type="email" defaultValue={farmer.email} required /></div>
+                            <div><Label>Province</Label><Input name="province" defaultValue={farmer.province} required /></div>
+                            <div><Label>District</Label><Input name="district" defaultValue={farmer.district} required /></div>
+                            <div><Label>City</Label><Input name="city" defaultValue={farmer.city} required /></div>
+                            <div className="md:col-span-2"><Label>Farm address</Label><Textarea name="farmAddress" defaultValue={farmer.farm_address} required /></div>
+                            <div>
+                              <Label>Farm category</Label>
+                              <select name="farmCategory" defaultValue={farmer.farm_category} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                                <option value="poultry">Poultry</option>
+                                <option value="dairy_livestock">Dairy / livestock</option>
+                              </select>
+                            </div>
+                            <div><Label>Farm capacity</Label><Input name="farmCapacity" defaultValue={farmer.farm_capacity} required /></div>
+                            <div className="md:col-span-2"><Label>Purchasing requirements</Label><Textarea name="purchasingRequirements" defaultValue={farmer.purchasing_requirements} required /></div>
+                            <div><Label>Preferred contact</Label><Input name="preferredContact" defaultValue={farmer.preferred_contact} required /></div>
+                            <div>
+                              <Label>Requested plan</Label>
+                              <select name="requestedPlanId" defaultValue={farmer.requested_plan_id} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                                {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
+                              </select>
+                            </div>
+                            <div>
+                              <Label>Membership plan</Label>
+                              <select name="membershipPlanId" defaultValue={farmer.membership_plan_id} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                                {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
+                              </select>
+                            </div>
+                            <div>
+                              <Label>Membership status</Label>
+                              <select name="membershipStatus" defaultValue={farmer.membership_status} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                                <option value="pending_payment">Pending payment</option>
+                                <option value="active">Active</option>
+                                <option value="expired">Expired</option>
+                                <option value="suspended">Suspended</option>
+                              </select>
+                            </div>
+                            <div>
+                              <Label>Verification</Label>
+                              <select name="verificationStatus" defaultValue={farmer.verification_status} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                                <option value="pending">Pending</option>
+                                <option value="verified">Verified</option>
+                                <option value="rejected">Rejected</option>
+                              </select>
+                            </div>
+                            <div><Label>Membership expiry</Label><Input name="membershipExpiresAt" defaultValue={farmer.membership_expires_at || ""} placeholder="ISO date or blank" /></div>
+                            <Button type="submit" className="md:col-span-2 w-fit">Save farm changes</Button>
+                          </form>
                         </td>
                       </tr>
                     ))}
@@ -173,15 +261,21 @@ const Admin = () => {
                       const data = new FormData(event.currentTarget);
                       const price = String(data.get("price") || "");
                       await farmClubApi.adminUpdatePlan(plan.id, {
+                        name: String(data.get("name") || plan.name),
                         pricePkr: price === "" ? null : Number(price),
+                        billing: String(data.get("billing") || plan.billing),
                         summary: String(data.get("summary") || plan.summary),
                       });
                       await load();
                     }}
                   >
                     <h3 className="font-display text-xl">{plan.name}</h3>
+                    <Label>Plan name</Label>
+                    <Input name="name" defaultValue={plan.name} required />
                     <Label>Annual price (PKR, blank if negotiated)</Label>
                     <Input name="price" defaultValue={plan.pricePkr ?? ""} />
+                    <Label>Billing label</Label>
+                    <Input name="billing" defaultValue={plan.billing} />
                     <Label>Summary</Label>
                     <Input name="summary" defaultValue={plan.summary} />
                     <Button type="submit" size="sm">Save plan</Button>

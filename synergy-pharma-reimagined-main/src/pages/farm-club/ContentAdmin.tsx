@@ -10,9 +10,14 @@ type Article = {
   id: string;
   title: string;
   category: string;
+  format: string;
   status: string;
   content_kind: string;
+  summary: string;
+  body: string;
+  media_url?: string | null;
   reviewer_name?: string | null;
+  reviewer_qualification?: string | null;
 };
 type Deletion = { id: string; membership_number: string; farm_name: string; status: string; reason?: string | null };
 
@@ -97,6 +102,13 @@ const ContentAdmin = () => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
             run(farmClubApi.adminUpdateKnowledge(article.id, {
+              title: data.get("title"),
+              category: data.get("category"),
+              format: data.get("format"),
+              contentKind: data.get("contentKind"),
+              summary: data.get("summary"),
+              body: data.get("body"),
+              mediaUrl: data.get("mediaUrl"),
               reviewerName: data.get("reviewerName"),
               reviewerQualification: data.get("reviewerQualification"),
               status: data.get("status"),
@@ -105,17 +117,38 @@ const ContentAdmin = () => {
         >
           <p className="font-semibold">{article.title}</p>
           <p className="text-sm text-muted-foreground">{article.category} · {article.content_kind} · {article.status}</p>
+          <Label>Title</Label>
+          <Input name="title" defaultValue={article.title} required />
+          <Label>Category</Label>
+          <select name="category" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" defaultValue={article.category}>
+            {KNOWLEDGE_CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+          <Label>Format</Label>
+          <select name="format" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" defaultValue={article.format}>
+            {KNOWLEDGE_FORMATS.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+          <Label>Content kind</Label>
+          <select name="contentKind" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" defaultValue={article.content_kind}>
+            <option value="technical">Technical guidance</option>
+            <option value="promotional">Promotional material</option>
+          </select>
+          <Label>Summary</Label>
+          <Input name="summary" defaultValue={article.summary} required />
+          <Label>Body</Label>
+          <Textarea name="body" defaultValue={article.body} required />
+          <Label>Media URL</Label>
+          <Input name="mediaUrl" defaultValue={article.media_url || ""} />
           <Label>Reviewer name</Label>
           <Input name="reviewerName" defaultValue={article.reviewer_name || ""} />
           <Label>Reviewer qualification</Label>
-          <Input name="reviewerQualification" placeholder="DVM or equivalent" />
+          <Input name="reviewerQualification" defaultValue={article.reviewer_qualification || ""} placeholder="DVM or equivalent" />
           <select name="status" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" defaultValue={article.status}>
             <option value="draft">Draft</option>
             <option value="pending_review">Pending review</option>
             <option value="published">Published</option>
             <option value="unpublished">Unpublished</option>
           </select>
-          <Button type="submit" size="sm">Save review / status</Button>
+          <Button type="submit" size="sm">Save knowledge item</Button>
         </form>
       ))}
 

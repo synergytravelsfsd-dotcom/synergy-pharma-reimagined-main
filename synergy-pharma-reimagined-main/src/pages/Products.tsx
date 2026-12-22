@@ -7,7 +7,7 @@ import feedImg from "@/assets/feed-additives.jpg";
 import tollImg from "@/assets/toll-manufacturing.jpg";
 import poultryImg from "@/assets/poultry-farm.jpg";
 import Seo from "@/components/Seo";
-import { catalogueCategories, productsInCategory, type CatalogueCategoryId } from "@/lib/productCatalogue";
+import { catalogueCategories, categorySupplyNotes, productsInCategory, type CatalogueCategoryId } from "@/lib/productCatalogue";
 
 const categories = [
   {
@@ -139,6 +139,7 @@ const Products = () => {
                 <div>
                   <h2 className="font-display text-3xl text-foreground">{category.title}</h2>
                   <p className="text-sm text-muted-foreground mt-1">{products.length} {products.length === 1 ? "product" : "products"}. Pack sizes are taken from the supplied labels.</p>
+                  <p className="text-sm text-foreground mt-3 max-w-3xl">{categorySupplyNotes[category.id]}</p>
                 </div>
               </div>
               {category.id === "veterinary-medicines" && (
@@ -153,6 +154,7 @@ const Products = () => {
                     <div className="p-5">
                       <h3 className="font-display text-xl text-foreground mb-2">{product.name}</h3>
                       <p className="text-sm text-muted-foreground mb-3">{product.description}</p>
+                      <p className="text-sm text-foreground mb-2">{product.supplyStatement}</p>
                       <p className="text-sm">Pack: {product.packSize}</p>
                       <p className="text-sm text-muted-foreground mt-1">Price and availability on request</p>
                     </div>

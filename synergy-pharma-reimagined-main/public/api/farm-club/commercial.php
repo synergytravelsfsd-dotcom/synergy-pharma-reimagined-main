@@ -19,8 +19,9 @@ function seed_classified_products(PDO $db): void {
   $catalogue = json_decode((string)file_get_contents($path), true);
   if (!is_array($catalogue) || !isset($catalogue["products"]) || !is_array($catalogue["products"])) return;
   $categories = ["nutritional-supplements", "biosecurity", "feed-additives", "phytobiotics", "veterinary-medicines"];
-  $existing = $db->prepare("SELECT id, category FROM products WHERE name = ?");
+  $existing = $db->prepare("SELECT id, category, manufacturer_name, country_of_origin FROM products WHERE name = ?");
   $updateCategory = $db->prepare("UPDATE products SET category = ? WHERE id = ?");
+  $updatePlaceholderOrigin = $db->prepare("UPDATE products SET manufacturer_name = ?, country_of_origin = ?, description = ?, pack_size = ?, image_path = ? WHERE id = ?");
   $insert = $db->prepare("INSERT INTO products (id, name, manufacturer_name, country_of_origin, pack_size, description, image_path, category, regulatory_status, availability, unit_price_pkr, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'unavailable', NULL, ?)");
   foreach ($catalogue["products"] as $product) {
     $name = trim((string)($product["name"] ?? ""));
@@ -30,6 +31,16 @@ function seed_classified_products(PDO $db): void {
     $current = $existing->fetch(PDO::FETCH_ASSOC);
     if ($current) {
       if ($category && ($current["category"] ?? "") !== $category) $updateCategory->execute([$category, $current["id"]]);
+      if (($current["manufacturer_name"] ?? "") === "Synergy Pharma" && ($current["country_of_origin"] ?? "") === "To be confirmed") {
+        $updatePlaceholderOrigin->execute([
+          trim((string)($product["manufacturerName"] ?? $current["manufacturer_name"])),
+          trim((string)($product["countryOfOrigin"] ?? $current["country_of_origin"])),
+          trim((string)($product["description"] ?? "")),
+          trim((string)($product["packSize"] ?? "")),
+          $product["imagePath"] ?? null,
+          $current["id"],
+        ]);
+      }
       continue;
     }
     $insert->execute([
@@ -555,7 +566,7 @@ function handle_commercial_request(PDO $db, string $method, string $path, ?array
         $category,
         $body["regulatoryStatus"] ?? $product["regulatory_status"],
         $body["availability"] ?? $product["availability"],
-        (!isset($body["unitPricePkr"]) || $body["unitPricePkr"] === "") ? $product["unit_price_pkr"] : commercial_money($body["unitPricePkr"]),
+        !array_key_exists("unitPricePkr", $body) ? $product["unit_price_pkr"] : (($body["unitPricePkr"] === "" || $body["unitPricePkr"] === null) ? null : commercial_money($body["unitPricePkr"])),
         $product["id"],
       ]);
     commercial_audit($db, "admin", "product_updated", "product", $product["id"], $body["regulatoryStatus"] ?? $product["regulatory_status"]);
@@ -622,15 +633,35 @@ function handle_commercial_request(PDO $db, string $method, string $path, ?array
     if (in_array($status, ["upcoming", "open"], true) && (($product["regulatory_status"] ?? "") !== "approved" || !$approved)) {
       json_out(422, ["error" => "A campaign cannot be published until product and import regulatory checks are approved."]);
     }
-    $db->prepare("UPDATE import_campaigns SET status = ?, regulatory_approved = ?, allocation_qty = ?, deposit_percent = ?, booking_price_pkr = ?, booking_deadline = ?, delivery_estimate = ? WHERE id = ?")
+    $allocation = array_key_exists("allocationQty", $body) ? commercial_money($body["allocationQty"]) : (int)$campaign["allocation_qty"];
+    $minOrder = array_key_exists("minOrderQty", $body) ? commercial_money($body["minOrderQty"]) : (int)$campaign["min_order_qty"];
+    $price = array_key_exists("bookingPricePkr", $body) ? commercial_money($body["bookingPricePkr"]) : (int)$campaign["booking_price_pkr"];
+    $deposit = array_key_exists("depositPercent", $body) ? commercial_money($body["depositPercent"]) : (int)$campaign["deposit_percent"];
+    $reserved = commercial_reserved_qty($db, $campaign["id"]);
+    if ($allocation < 1 || $minOrder < 1 || $price < 1 || $deposit < 0 || $deposit > 100) {
+      json_out(422, ["error" => "Enter a valid allocation, minimum order, booking price and deposit."]);
+    }
+    if ($allocation < $reserved) {
+      json_out(422, ["error" => "Allocation cannot be lower than the quantity already reserved."]);
+    }
+    if ($minOrder > $allocation) {
+      json_out(422, ["error" => "Minimum order cannot be higher than the campaign allocation."]);
+    }
+    $campaignType = (($body["campaignType"] ?? $campaign["campaign_type"]) === "drop") ? "drop" : "prebook";
+    $db->prepare("UPDATE import_campaigns SET campaign_type = ?, status = ?, regulatory_approved = ?, allocation_qty = ?, min_order_qty = ?, deposit_percent = ?, booking_price_pkr = ?, booking_deadline = ?, delivery_estimate = ?, campaign_terms = ?, refund_terms = ?, member_first = ? WHERE id = ?")
       ->execute([
+        $campaignType,
         $status,
         $approved,
-        array_key_exists("allocationQty", $body) ? commercial_money($body["allocationQty"]) : $campaign["allocation_qty"],
-        array_key_exists("depositPercent", $body) ? commercial_money($body["depositPercent"]) : $campaign["deposit_percent"],
-        array_key_exists("bookingPricePkr", $body) ? commercial_money($body["bookingPricePkr"]) : $campaign["booking_price_pkr"],
+        $allocation,
+        $minOrder,
+        $deposit,
+        $price,
         $body["bookingDeadline"] ?? $campaign["booking_deadline"],
         $body["deliveryEstimate"] ?? $campaign["delivery_estimate"],
+        $body["campaignTerms"] ?? $campaign["campaign_terms"],
+        $body["refundTerms"] ?? $campaign["refund_terms"],
+        array_key_exists("memberFirst", $body) ? (!empty($body["memberFirst"]) ? 1 : 0) : (int)$campaign["member_first"],
         $campaign["id"],
       ]);
     commercial_audit($db, "admin", "campaign_updated", "import_campaign", $campaign["id"], $status);
@@ -649,9 +680,26 @@ function handle_commercial_request(PDO $db, string $method, string $path, ?array
     $stmt->execute([$m[1]]);
     $booking = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$booking) json_out(404, ["error" => "Booking not found."]);
+    $campaignStmt = $db->prepare("SELECT * FROM import_campaigns WHERE id = ?");
+    $campaignStmt->execute([$booking["campaign_id"]]);
+    $campaign = $campaignStmt->fetch(PDO::FETCH_ASSOC);
     $paymentStatus = $booking["payment_status"];
     $bookingStatus = $booking["booking_status"];
     $supplier = (int)$booking["supplier_confirmed"];
+    $quantity = array_key_exists("quantity", $body) ? commercial_money($body["quantity"]) : (int)$booking["quantity"];
+    $unitPrice = array_key_exists("unitPricePkr", $body) ? commercial_money($body["unitPricePkr"]) : (int)$booking["unit_price_pkr"];
+    $paymentReference = array_key_exists("paymentReference", $body) ? (substr(trim((string)$body["paymentReference"]), 0, 80) ?: null) : $booking["payment_reference"];
+    if (array_key_exists("paymentStatus", $body) && in_array($body["paymentStatus"], ["unpaid", "submitted", "verified"], true)) $paymentStatus = $body["paymentStatus"];
+    if (array_key_exists("bookingStatus", $body) && in_array($body["bookingStatus"], ["submitted", "payment_verified", "confirmed", "cancelled", "refunded"], true)) $bookingStatus = $body["bookingStatus"];
+    if (array_key_exists("supplierConfirmed", $body)) $supplier = !empty($body["supplierConfirmed"]) ? 1 : 0;
+    if ($quantity < 1 || $unitPrice < 1) json_out(422, ["error" => "Enter a valid booking quantity and unit price."]);
+    if ($campaign && !in_array($bookingStatus, ["cancelled", "refunded"], true)) {
+      $reserved = commercial_reserved_qty($db, $campaign["id"]);
+      if (!in_array($booking["booking_status"], ["cancelled", "refunded"], true)) $reserved -= (int)$booking["quantity"];
+      if ($quantity > max(0, (int)$campaign["allocation_qty"] - $reserved)) json_out(422, ["error" => "Requested quantity exceeds the remaining allocation."]);
+    }
+    $orderValue = $quantity * $unitPrice;
+    $deposit = (int)round(($orderValue * (int)($campaign["deposit_percent"] ?? 0)) / 100);
     if (!empty($body["verifyPayment"])) {
       $paymentStatus = "verified";
       $bookingStatus = "payment_verified";
@@ -661,27 +709,35 @@ function handle_commercial_request(PDO $db, string $method, string $path, ?array
       $supplier = 1;
       $bookingStatus = "confirmed";
     }
-    if (!empty($body["cancel"])) {
-      $bookingStatus = "cancelled";
-      $campaignStmt = $db->prepare("SELECT * FROM import_campaigns WHERE id = ?");
-      $campaignStmt->execute([$booking["campaign_id"]]);
-      $campaign = $campaignStmt->fetch(PDO::FETCH_ASSOC);
-      if ($campaign && $campaign["status"] === "fully_reserved") {
-        $remaining = max(0, (int)$campaign["allocation_qty"] - commercial_reserved_qty($db, $campaign["id"]) + ($booking["booking_status"] === "cancelled" ? 0 : (int)$booking["quantity"]));
-        if ($remaining > 0) $db->prepare("UPDATE import_campaigns SET status = 'open' WHERE id = ?")->execute([$campaign["id"]]);
+    if (!empty($body["cancel"])) $bookingStatus = "cancelled";
+    if ($bookingStatus === "confirmed") {
+      if ($paymentStatus !== "verified") json_out(422, ["error" => "Verify payment before supplier confirmation."]);
+      $supplier = 1;
+    }
+    $db->prepare("UPDATE pre_bookings SET quantity = ?, unit_price_pkr = ?, order_value_pkr = ?, deposit_pkr = ?, balance_pkr = ?, payment_reference = ?, payment_status = ?, booking_status = ?, supplier_confirmed = ? WHERE id = ?")
+      ->execute([$quantity, $unitPrice, $orderValue, $deposit, $orderValue - $deposit, $paymentReference, $paymentStatus, $bookingStatus, $supplier, $booking["id"]]);
+    if ($campaign) {
+      $reservedAfter = commercial_reserved_qty($db, $campaign["id"]);
+      if ($campaign["status"] === "fully_reserved" && $reservedAfter < (int)$campaign["allocation_qty"]) {
+        $db->prepare("UPDATE import_campaigns SET status = 'open' WHERE id = ?")->execute([$campaign["id"]]);
+      }
+      if (in_array($campaign["status"], ["open", "upcoming"], true) && $reservedAfter >= (int)$campaign["allocation_qty"]) {
+        $db->prepare("UPDATE import_campaigns SET status = 'fully_reserved' WHERE id = ?")->execute([$campaign["id"]]);
       }
     }
-    $db->prepare("UPDATE pre_bookings SET payment_status = ?, booking_status = ?, supplier_confirmed = ? WHERE id = ?")
-      ->execute([$paymentStatus, $bookingStatus, $supplier, $booking["id"]]);
     commercial_audit($db, "admin", "booking_updated", "pre_booking", $booking["id"], $bookingStatus);
     $stmt->execute([$booking["id"]]);
     $updated = $stmt->fetch(PDO::FETCH_ASSOC);
-    if (!empty($body["verifyPayment"])) notify_farmer($db, $booking["farmer_id"], "Payment verified", "Finance verified payment for booking " . $booking["reference"] . ". Supplier confirmation is still required.", "booking");
-    if (!empty($body["confirmSupplier"])) {
+    if (!empty($body["verifyPayment"]) || ($paymentStatus === "verified" && $booking["payment_status"] !== "verified" && $bookingStatus !== "confirmed")) {
+      notify_farmer($db, $booking["farmer_id"], "Payment verified", "Finance verified payment for booking " . $booking["reference"] . ". Supplier confirmation is still required.", "booking");
+    }
+    if ((!empty($body["confirmSupplier"]) || ($bookingStatus === "confirmed" && $booking["booking_status"] !== "confirmed"))) {
       notify_farmer($db, $booking["farmer_id"], "Booking confirmed", "Booking " . $booking["reference"] . " is confirmed after payment verification and supplier confirmation.", "booking");
       create_pending_purchase_reward($db, $updated);
     }
-    if (!empty($body["cancel"])) notify_farmer($db, $booking["farmer_id"], "Booking cancelled", "Booking " . $booking["reference"] . " was cancelled.", "booking");
+    if (!empty($body["cancel"]) || ($bookingStatus === "cancelled" && $booking["booking_status"] !== "cancelled")) {
+      notify_farmer($db, $booking["farmer_id"], "Booking cancelled", "Booking " . $booking["reference"] . " was cancelled.", "booking");
+    }
     json_out(200, ["booking" => commercial_booking($db, $updated)]);
   }
 
@@ -740,12 +796,25 @@ function handle_commercial_request(PDO $db, string $method, string $path, ?array
     if ($status === "open" && (($product["regulatory_status"] ?? "") !== "approved" || !$approved)) {
       json_out(422, ["error" => "A collective campaign cannot open until regulatory checks are approved."]);
     }
-    $db->prepare("UPDATE collective_campaigns SET status = ?, final_price_pkr = ?, regulatory_approved = ?, next_steps = ? WHERE id = ?")
+    $targetQty = array_key_exists("targetQty", $body) ? commercial_money($body["targetQty"]) : (int)$campaign["target_qty"];
+    $minGroupQty = array_key_exists("minGroupQty", $body) ? commercial_money($body["minGroupQty"]) : (int)$campaign["min_group_qty"];
+    $proposedPrice = array_key_exists("proposedPricePkr", $body) ? commercial_money($body["proposedPricePkr"]) : (int)$campaign["proposed_price_pkr"];
+    if ($targetQty < 1 || $minGroupQty < 1 || $proposedPrice < 1) json_out(422, ["error" => "Enter a valid target quantity, minimum group quantity and proposed price."]);
+    if ($minGroupQty > $targetQty) json_out(422, ["error" => "Minimum group quantity cannot be higher than the target quantity."]);
+    $finalPrice = array_key_exists("finalPricePkr", $body)
+      ? (($body["finalPricePkr"] === "" || $body["finalPricePkr"] === null) ? null : commercial_money($body["finalPricePkr"]))
+      : $campaign["final_price_pkr"];
+    $db->prepare("UPDATE collective_campaigns SET status = ?, target_qty = ?, min_group_qty = ?, proposed_price_pkr = ?, final_price_pkr = ?, booking_deadline = ?, next_steps = ?, refund_terms = ?, regulatory_approved = ? WHERE id = ?")
       ->execute([
         $status,
-        array_key_exists("finalPricePkr", $body) ? commercial_money($body["finalPricePkr"]) : $campaign["final_price_pkr"],
-        $approved,
+        $targetQty,
+        $minGroupQty,
+        $proposedPrice,
+        $finalPrice,
+        $body["bookingDeadline"] ?? $campaign["booking_deadline"],
         $body["nextSteps"] ?? $campaign["next_steps"],
+        $body["refundTerms"] ?? $campaign["refund_terms"],
+        $approved,
         $campaign["id"],
       ]);
     commercial_audit($db, "admin", "collective_updated", "collective_campaign", $campaign["id"], $status);
@@ -759,8 +828,12 @@ function handle_commercial_request(PDO $db, string $method, string $path, ?array
     $stmt->execute([$m[1]]);
     $reservation = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$reservation) json_out(404, ["error" => "Reservation not found."]);
-    $db->prepare("UPDATE collective_reservations SET verified = ?, status = ? WHERE id = ?")
-      ->execute([!empty($body["verified"]) ? 1 : (int)$reservation["verified"], $body["status"] ?? $reservation["status"], $reservation["id"]]);
+    $quantity = array_key_exists("quantity", $body) ? commercial_money($body["quantity"]) : (int)$reservation["quantity"];
+    if ($quantity < 1) json_out(422, ["error" => "Enter a valid reservation quantity."]);
+    $verified = array_key_exists("verified", $body) ? (!empty($body["verified"]) ? 1 : 0) : (int)$reservation["verified"];
+    $status = $body["status"] ?? $reservation["status"];
+    $db->prepare("UPDATE collective_reservations SET quantity = ?, verified = ?, status = ? WHERE id = ?")
+      ->execute([$quantity, $verified, $status, $reservation["id"]]);
     commercial_audit($db, "admin", "collective_reservation_updated", "collective_reservation", $reservation["id"], $body["status"] ?? $reservation["status"]);
     $stmt->execute([$reservation["id"]]);
     json_out(200, ["reservation" => $stmt->fetch(PDO::FETCH_ASSOC)]);
@@ -780,6 +853,19 @@ function handle_commercial_request(PDO $db, string $method, string $path, ?array
     $stmt->execute([$m[1]]);
     $tx = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$tx) json_out(404, ["error" => "Transaction not found."]);
+    if (array_key_exists("amountPkr", $body) || array_key_exists("reference", $body) || array_key_exists("notes", $body)) {
+      if ($tx["status"] !== "pending") json_out(422, ["error" => "Only a pending advance can be edited. Verify or leave the recorded amount unchanged."]);
+      $amount = array_key_exists("amountPkr", $body) ? commercial_money($body["amountPkr"]) : (int)$tx["amount_pkr"];
+      if ($amount < 1) json_out(422, ["error" => "Enter a valid advance amount."]);
+      $db->prepare("UPDATE advance_transactions SET amount_pkr = ?, reference = ?, notes = ? WHERE id = ?")->execute([
+        $amount,
+        array_key_exists("reference", $body) ? (substr(trim((string)$body["reference"]), 0, 80) ?: null) : $tx["reference"],
+        array_key_exists("notes", $body) ? (substr(trim((string)$body["notes"]), 0, 200) ?: null) : $tx["notes"],
+        $tx["id"],
+      ]);
+      $stmt->execute([$tx["id"]]);
+      $tx = $stmt->fetch(PDO::FETCH_ASSOC);
+    }
     if (!empty($body["verify"]) && $tx["status"] === "pending" && $tx["kind"] === "advance_received") {
       $db->prepare("UPDATE advance_transactions SET status = 'verified' WHERE id = ?")->execute([$tx["id"]]);
       $accStmt = $db->prepare("SELECT * FROM customer_advances WHERE farmer_id = ?");

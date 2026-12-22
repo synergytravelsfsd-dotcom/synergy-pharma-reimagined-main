@@ -8,6 +8,7 @@ import { EmptyCampaignState, FarmClubHero, FarmClubSubnav } from "@/components/f
 import { farmClubApi } from "@/lib/farmClub/api";
 import { depositPkr, formatPkr, orderValuePkr } from "@/lib/farmClub/money";
 import type { CollectiveCampaign, ImportCampaign, PreBooking } from "@/lib/farmClub/types";
+import { supplyStatementFor } from "@/lib/productCatalogue";
 
 function CampaignShell({
   title,
@@ -124,6 +125,7 @@ function ImportCampaignList({ type }: { type: "prebook" | "drop" }) {
               <div>
                 <h2 className="font-display text-2xl">{campaign.product?.name || "Approved product"}</h2>
                 <p className="text-sm text-muted-foreground">{campaign.product?.manufacturerName} · {campaign.product?.packSize}</p>
+                {supplyStatementFor(campaign.product?.name) && <p className="text-sm mt-1">{supplyStatementFor(campaign.product?.name)}</p>}
               </div>
               <span className="text-xs font-semibold uppercase tracking-wide bg-muted rounded-full px-3 py-1 h-fit">{campaign.status.replace(/_/g, " ")}</span>
             </div>
@@ -232,6 +234,7 @@ function CollectiveList() {
             <div>
               <h2 className="font-display text-2xl">{campaign.product?.name || "Approved product"}</h2>
               <p className="text-sm text-muted-foreground">{campaign.product?.packSize}</p>
+              {supplyStatementFor(campaign.product?.name) && <p className="text-sm mt-1">{supplyStatementFor(campaign.product?.name)}</p>}
             </div>
             <span className="text-xs font-semibold uppercase tracking-wide bg-muted rounded-full px-3 py-1 h-fit">{campaign.status}</span>
           </div>

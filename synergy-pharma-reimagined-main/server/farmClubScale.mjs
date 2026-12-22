@@ -478,6 +478,18 @@ export async function handleScaleRequest({ req, res, db, pathname, url, json, re
     return reply(json, res, 201, { territory: db.prepare("SELECT * FROM territories WHERE id = ?").get(territoryId) });
   }
 
+  const territoryMatch = pathname.match(/^\/api\/farm-club\/admin\/regions\/([a-z0-9_]+)$/);
+  if (req.method === "PATCH" && territoryMatch) {
+    const body = await readBody(req);
+    const territory = db.prepare("SELECT * FROM territories WHERE id = ?").get(territoryMatch[1]);
+    if (!territory) return reply(json, res, 404, { error: "Territory not found." });
+    const name = body.name != null ? String(body.name).trim().slice(0, 80) : territory.name;
+    const active = body.active == null ? territory.active : (body.active ? 1 : 0);
+    if (!name) return reply(json, res, 422, { error: "Enter a territory name." });
+    db.prepare("UPDATE territories SET name = ?, active = ? WHERE id = ?").run(name, active, territory.id);
+    return reply(json, res, 200, { territory: db.prepare("SELECT * FROM territories WHERE id = ?").get(territory.id) });
+  }
+
   if (req.method === "POST" && pathname === "/api/farm-club/admin/regions/districts") {
     const body = await readBody(req);
     const territory = db.prepare("SELECT * FROM territories WHERE id = ?").get(body.territoryId);
@@ -498,6 +510,26 @@ export async function handleScaleRequest({ req, res, db, pathname, url, json, re
       officerId, name, String(body.mobile || "").trim() || null, territory.id, now(),
     );
     return reply(json, res, 201, { officer: db.prepare("SELECT * FROM sales_officers WHERE id = ?").get(officerId) });
+  }
+
+  const officerMatch = pathname.match(/^\/api\/farm-club\/admin\/officers\/([a-z0-9]+)$/);
+  if (req.method === "PATCH" && officerMatch) {
+    const body = await readBody(req);
+    const officer = db.prepare("SELECT * FROM sales_officers WHERE id = ?").get(officerMatch[1]);
+    if (!officer) return reply(json, res, 404, { error: "Sales officer not found." });
+    const name = body.name != null ? String(body.name).trim().slice(0, 80) : officer.name;
+    const territoryId = body.territoryId || officer.territory_id;
+    const territory = db.prepare("SELECT * FROM territories WHERE id = ?").get(territoryId);
+    if (!name || !territory) return reply(json, res, 422, { error: "Enter a sales officer name and territory." });
+    const active = body.active == null ? officer.active : (body.active ? 1 : 0);
+    db.prepare("UPDATE sales_officers SET name = ?, mobile = ?, territory_id = ?, active = ? WHERE id = ?").run(
+      name,
+      body.mobile == null ? officer.mobile : (String(body.mobile).trim() || null),
+      territoryId,
+      active,
+      officer.id,
+    );
+    return reply(json, res, 200, { officer: db.prepare("SELECT * FROM sales_officers WHERE id = ?").get(officer.id) });
   }
 
   if (req.method === "PATCH" && pathname === "/api/farm-club/admin/assignments") {
@@ -682,6 +714,28 @@ export async function handleScaleRequest({ req, res, db, pathname, url, json, re
     return reply(json, res, 201, { staff: db.prepare("SELECT id, username, role, active, created_at FROM staff_users WHERE id = ?").get(staffId) });
   }
 
+  const staffMatch = pathname.match(/^\/api\/farm-club\/admin\/staff\/([a-z0-9]+)$/);
+  if (req.method === "PATCH" && staffMatch) {
+    if (role !== "super_administrator") return reply(json, res, 403, { error: "Only a super administrator can edit staff accounts." });
+    const body = await readBody(req);
+    const staff = db.prepare("SELECT * FROM staff_users WHERE id = ?").get(staffMatch[1]);
+    if (!staff) return reply(json, res, 404, { error: "Staff account not found." });
+    const username = body.username != null ? String(body.username).trim().slice(0, 40) : staff.username;
+    const staffRole = STAFF_ROLES.includes(body.role) ? body.role : staff.role;
+    const active = body.active == null ? staff.active : (body.active ? 1 : 0);
+    if (!username) return reply(json, res, 422, { error: "Enter a staff username." });
+    const duplicate = db.prepare("SELECT id FROM staff_users WHERE username = ? AND id != ?").get(username, staff.id);
+    if (duplicate) return reply(json, res, 409, { error: "Another staff account already uses this username." });
+    const password = String(body.password || "");
+    if (password && password.length < 8) return reply(json, res, 422, { error: "Staff password must be at least 8 characters." });
+    if (password) {
+      db.prepare("UPDATE staff_users SET username = ?, role = ?, active = ?, password_hash = ? WHERE id = ?").run(username, staffRole, active, hashPassword(password), staff.id);
+    } else {
+      db.prepare("UPDATE staff_users SET username = ?, role = ?, active = ? WHERE id = ?").run(username, staffRole, active, staff.id);
+    }
+    return reply(json, res, 200, { staff: db.prepare("SELECT id, username, role, active, created_at FROM staff_users WHERE id = ?").get(staff.id) });
+  }
+
   if (req.method === "GET" && pathname === "/api/farm-club/admin/tickets") {
     return reply(json, res, 200, {
       tickets: db.prepare(`
@@ -698,8 +752,12 @@ export async function handleScaleRequest({ req, res, db, pathname, url, json, re
     const ticket = db.prepare("SELECT * FROM support_tickets WHERE id = ?").get(ticketMatch[1]);
     if (!ticket) return reply(json, res, 404, { error: "Ticket not found." });
     const status = ["open", "in_progress", "closed"].includes(body.status) ? body.status : ticket.status;
-    db.prepare("UPDATE support_tickets SET status = ? WHERE id = ?").run(status, ticket.id);
-    notifyFarmer(db, ticket.farmer_id, "Support update", `Your support request "${ticket.subject}" is now ${status.replace("_", " ")}.`, "support");
+    const kind = TICKET_KINDS.includes(body.kind) ? body.kind : ticket.kind;
+    const subject = body.subject != null ? String(body.subject).trim().slice(0, 160) : ticket.subject;
+    const text = body.body != null ? String(body.body).trim().slice(0, 4000) : ticket.body;
+    if (!subject || !text) return reply(json, res, 422, { error: "Enter a ticket subject and details." });
+    db.prepare("UPDATE support_tickets SET kind = ?, subject = ?, body = ?, status = ? WHERE id = ?").run(kind, subject, text, status, ticket.id);
+    notifyFarmer(db, ticket.farmer_id, "Support update", `Your support request "${subject}" is now ${status.replace("_", " ")}.`, "support");
     return reply(json, res, 200, { ticket: db.prepare("SELECT * FROM support_tickets WHERE id = ?").get(ticket.id) });
   }
 

@@ -6,6 +6,7 @@ import { EmptyCampaignState, FarmClubHero, FarmClubSubnav } from "@/components/f
 import { farmClubApi } from "@/lib/farmClub/api";
 import { formatPkr } from "@/lib/farmClub/money";
 import type { FarmProduct } from "@/lib/farmClub/types";
+import { supplyStatementFor } from "@/lib/productCatalogue";
 
 const Catalogue = () => {
   const [products, setProducts] = useState<FarmProduct[]>([]);
@@ -56,6 +57,7 @@ const Catalogue = () => {
                 <h2 className="font-display text-xl mb-2">{product.name}</h2>
                 {product.category && <p className="text-xs uppercase tracking-wide text-muted-foreground mb-2">{product.category.replace(/-/g, " ")}</p>}
                 <p className="text-sm text-muted-foreground mb-3">{product.description}</p>
+                {supplyStatementFor(product.name) && <p className="text-sm mb-2">{supplyStatementFor(product.name)}</p>}
                 <p className="text-sm">Manufacturer: {product.manufacturerName || "To be confirmed"}</p>
                 <p className="text-sm">Origin: {product.countryOfOrigin || "To be confirmed"}</p>
                 <p className="text-sm">Pack: {product.packSize || "To be confirmed"}</p>

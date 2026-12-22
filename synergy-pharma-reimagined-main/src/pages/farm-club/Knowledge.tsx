@@ -94,15 +94,21 @@ export const KnowledgeArticle = () => {
   return (
     <div className="pt-24 min-h-screen">
       <Seo
-        title={article ? `${article.title} | Farm Club Knowledge Centre` : "Farm Club Knowledge Centre | Synergy Pharma"}
+        title={article ? `${article.title} | Farm Club Knowledge Centre` : error ? "Article not found | Farm Club Knowledge Centre" : "Farm Club Knowledge Centre | Synergy Pharma"}
         description={article?.summary || "Published Farm Club guidance."}
         path={`/farm-club/knowledge/${slug || ""}`}
+        noIndex={!article}
       />
       <FarmClubSubnav />
-      <FarmClubHero eyebrow="Knowledge Centre" title={article?.title || "Farm Club guidance"} description={article?.summary || "This article is available only after it has been published."} />
+      <FarmClubHero eyebrow="Knowledge Centre" title={article?.title || (error ? "Article not found" : "Farm Club guidance")} description={article?.summary || (error ? "This Farm Club article is not available." : "This article is available only after it has been published.")} />
       <section className="py-16">
         <div className="container mx-auto px-4 lg:px-8 max-w-3xl space-y-4">
-          {error && <p className="text-destructive">{error}</p>}
+          {error && (
+            <div className="space-y-3">
+              <p className="text-destructive">{error}</p>
+              <Link to="/farm-club/knowledge" className="text-sm font-semibold text-secondary">Back to knowledge centre</Link>
+            </div>
+          )}
           {article && (
             <>
               <p className="text-sm text-muted-foreground">{article.category} · {article.format} · {article.contentKind === "promotional" ? "Promotional material" : "Independent technical guidance"}</p>
