@@ -1,6 +1,7 @@
 import { ExternalLink, Globe2, Handshake } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
 import euSourcing from "@/assets/eu-sourcing.jpg";
+import Seo from "@/components/Seo";
 
 const partners = [
   {
@@ -79,7 +80,12 @@ const partners = [
 
 const Partners = () => {
   return (
-    <div className="pt-16 min-h-screen">
+    <div className="pt-24 min-h-screen">
+      <Seo
+        title="Partners | Synergy Pharma Pakistan"
+        description="Synergy Pharma partners with European animal-health companies and Pakistani manufacturers for import, export and toll manufacturing."
+        path="/partners"
+      />
       <section className="relative py-24 bg-gradient-hero overflow-hidden">
         <div className="absolute top-1/2 right-10 w-72 h-72 bg-accent/5 rounded-full blur-[100px]" />
         <div className="container mx-auto px-4 lg:px-8 relative">

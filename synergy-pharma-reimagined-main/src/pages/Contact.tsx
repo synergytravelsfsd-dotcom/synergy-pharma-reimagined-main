@@ -1,8 +1,9 @@
-import { MapPin, Phone, Mail, Globe, Clock, MessageSquare, ArrowRight, CheckCircle2, AlertTriangle } from "lucide-react";
+import { MapPin, Phone, Mail, Globe, Clock, MessageSquare, ArrowRight, CheckCircle2, AlertTriangle, Facebook } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useState } from "react";
+import Seo from "@/components/Seo";
 
 const contactItems = [
   { icon: MapPin, label: "Head Office", value: "B-6, Jinnah Avenue, Eden Valley, Faisalabad", color: "text-teal", bgColor: "bg-teal/10" },
@@ -11,6 +12,8 @@ const contactItems = [
   { icon: Mail, label: "Email", value: "info@synergypharma.com.pk", href: "mailto:info@synergypharma.com.pk", color: "text-violet", bgColor: "bg-violet/10" },
   { icon: Mail, label: "Email (Faisalabad)", value: "synergypharmafsd@gmail.com", href: "mailto:synergypharmafsd@gmail.com", color: "text-violet", bgColor: "bg-violet/10" },
   { icon: Globe, label: "Website", value: "www.synergypharma.com.pk", href: "https://www.synergypharma.com.pk", color: "text-sky", bgColor: "bg-sky/10" },
+  { icon: Facebook, label: "Facebook", value: "Facebook", href: "https://www.facebook.com/share/1Fdjsx6MvN/?mibextid=wwXIfr", color: "text-accent", bgColor: "bg-accent/10" },
+  { icon: Globe, label: "Dr. Masud Sadiq Chaudhary", value: "dr-masud-chaudhary.vercel.app", href: "https://dr-masud-chaudhary.vercel.app/", color: "text-sky", bgColor: "bg-sky/10" },
   { icon: Clock, label: "Business Hours", value: "Mon–Sat: 9:00 AM – 6:00 PM (PKT)", color: "text-coral", bgColor: "bg-coral/10" },
   { icon: MessageSquare, label: "WhatsApp", value: "+92 300 7672221", href: "https://wa.me/923007672221", color: "text-accent", bgColor: "bg-accent/10" },
 ];
@@ -26,7 +29,12 @@ const Contact = () => {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
   return (
-    <div className="pt-16 min-h-screen">
+    <div className="pt-24 min-h-screen">
+      <Seo
+        title="Contact Synergy Pharma | Faisalabad, Pakistan"
+        description="Contact Synergy Pharma in Faisalabad for animal-health products, technical support, partnerships and Farm Club enquiries."
+        path="/contact"
+      />
       <section className="relative py-16 md:py-24 bg-gradient-hero overflow-hidden">
         <div className="absolute bottom-0 right-20 w-80 h-80 bg-accent/5 rounded-full blur-[100px]" />
         <div className="container mx-auto px-4 lg:px-8 relative">
@@ -53,7 +61,7 @@ const Contact = () => {
                   <div>
                     <h4 className="text-sm font-bold text-foreground mb-0.5">{item.label}</h4>
                     {item.href ? (
-                      <a href={item.href} className="text-sm text-muted-foreground hover:text-secondary transition-colors">{item.value}</a>
+                      <a href={item.href} target={item.href.startsWith("http") ? "_blank" : undefined} rel={item.href.startsWith("http") ? "noopener noreferrer" : undefined} className="text-sm text-muted-foreground hover:text-secondary transition-colors">{item.value}</a>
                     ) : (
                       <p className="text-sm text-muted-foreground">{item.value}</p>
                     )}
@@ -98,20 +106,21 @@ const Contact = () => {
                     setLoading(true);
                     try {
                       if (import.meta.env.PROD) {
-                        try {
-                          await fetch("/contact.php", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ name, email, company, phone, subject, message }),
-                          });
-                        } catch {}
+                        const response = await fetch("/contact.php", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ name, email, company, phone, subject, message }),
+                        });
+                        const result = await response.json().catch(() => ({ success: false }));
+                        if (!response.ok || !result.success) {
+                          setError(result.error || "The message could not be sent. Please try WhatsApp or email.");
+                          return;
+                        }
                       }
                       const waText = encodeURIComponent(
                         `New inquiry from ${name} (${email}${phone ? ", " + phone : ""}${company ? ", " + company : ""})\nSubject: ${subject}\n\n${message}`,
                       );
-                      try {
-                        window.open(`https://wa.me/923007672221?text=${waText}`, "_blank");
-                      } catch {}
+                      window.open(`https://wa.me/923007672221?text=${waText}`, "_blank", "noopener,noreferrer");
                       setSuccess(true);
                       setName("");
                       setEmail("");
@@ -119,8 +128,8 @@ const Contact = () => {
                       setPhone("");
                       setSubject("");
                       setMessage("");
-                    } catch (err: any) {
-                      setError(err?.message || "An error occurred.");
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "An error occurred.");
                     } finally {
                       setLoading(false);
                     }
@@ -128,31 +137,31 @@ const Contact = () => {
                 >
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="text-sm font-semibold text-foreground mb-1.5 block">Full Name</label>
-                      <Input placeholder="Your name" className="rounded-lg" value={name} onChange={(e) => setName(e.target.value)} />
+                      <label htmlFor="contact-name" className="text-sm font-semibold text-foreground mb-1.5 block">Full Name</label>
+                      <Input id="contact-name" placeholder="Your name" className="rounded-lg" value={name} onChange={(e) => setName(e.target.value)} />
                     </div>
                     <div>
-                      <label className="text-sm font-semibold text-foreground mb-1.5 block">Email</label>
-                      <Input type="email" placeholder="your@email.com" className="rounded-lg" value={email} onChange={(e) => setEmail(e.target.value)} />
+                      <label htmlFor="contact-email" className="text-sm font-semibold text-foreground mb-1.5 block">Email</label>
+                      <Input id="contact-email" type="email" placeholder="your@email.com" className="rounded-lg" value={email} onChange={(e) => setEmail(e.target.value)} />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="text-sm font-semibold text-foreground mb-1.5 block">Company</label>
-                      <Input placeholder="Company name" className="rounded-lg" value={company} onChange={(e) => setCompany(e.target.value)} />
+                      <label htmlFor="contact-company" className="text-sm font-semibold text-foreground mb-1.5 block">Company</label>
+                      <Input id="contact-company" placeholder="Company name" className="rounded-lg" value={company} onChange={(e) => setCompany(e.target.value)} />
                     </div>
                     <div>
-                      <label className="text-sm font-semibold text-foreground mb-1.5 block">Phone</label>
-                      <Input placeholder="+92 xxx xxxxxxx" className="rounded-lg" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                      <label htmlFor="contact-phone" className="text-sm font-semibold text-foreground mb-1.5 block">Phone</label>
+                      <Input id="contact-phone" placeholder="+92 xxx xxxxxxx" className="rounded-lg" value={phone} onChange={(e) => setPhone(e.target.value)} />
                     </div>
                   </div>
                   <div>
-                    <label className="text-sm font-semibold text-foreground mb-1.5 block">Subject</label>
-                    <Input placeholder="Product inquiry, partnership, toll manufacturing..." className="rounded-lg" value={subject} onChange={(e) => setSubject(e.target.value)} />
+                    <label htmlFor="contact-subject" className="text-sm font-semibold text-foreground mb-1.5 block">Subject</label>
+                    <Input id="contact-subject" placeholder="Product inquiry, partnership, toll manufacturing..." className="rounded-lg" value={subject} onChange={(e) => setSubject(e.target.value)} />
                   </div>
                   <div>
-                    <label className="text-sm font-semibold text-foreground mb-1.5 block">Message</label>
-                    <Textarea placeholder="Tell us about your requirements..." rows={5} className="rounded-lg" value={message} onChange={(e) => setMessage(e.target.value)} />
+                    <label htmlFor="contact-message" className="text-sm font-semibold text-foreground mb-1.5 block">Message</label>
+                    <Textarea id="contact-message" placeholder="Tell us about your requirements..." rows={5} className="rounded-lg" value={message} onChange={(e) => setMessage(e.target.value)} />
                   </div>
                   <Button type="submit" size="lg" className="w-full bg-accent text-accent-foreground hover:bg-gold-light font-bold shadow-glow-gold disabled:opacity-60" disabled={loading}>
                     {loading ? "Sending..." : "Send Message"} <ArrowRight className="w-4 h-4 ml-2" />

@@ -11,6 +11,11 @@ node_modules
 dist
 dist-ssr
 *.local
+data/*.sqlite
+data/farm-club-uploads/
+public/api/farm-club/config.php
+public/api/farm-club/data/*.sqlite
+public/api/farm-club/data/uploads/
 
 # Editor directories and files
 .vscode/*

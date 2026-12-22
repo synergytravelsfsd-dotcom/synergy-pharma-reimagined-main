@@ -5,6 +5,8 @@ import SectionHeading from "@/components/SectionHeading";
 import heroPharma from "@/assets/hero-pharma.jpg";
 import poultryFarm from "@/assets/poultry-farm.jpg";
 import euSourcing from "@/assets/eu-sourcing.jpg";
+import farmClubHero from "@/assets/farm-club-hero.jpg";
+import Seo from "@/components/Seo";
 
 const businessLines = [
   {
@@ -51,6 +53,11 @@ const stats = [
 const Index = () => {
   return (
     <div className="min-h-screen">
+      <Seo
+        title="Synergy Pharma — Pharmaceutical & Animal Health Solutions | Pakistan"
+        description="Pakistan's trusted pharmaceutical distributor. EU-sourced nutritional supplements, biosecurity products, feed additives, phytobiotics, and antibiotic toll manufacturing."
+        path="/"
+      />
       {/* Hero */}
       <section className="relative min-h-screen flex items-center overflow-hidden">
         <div className="absolute inset-0">
@@ -60,7 +67,7 @@ const Index = () => {
           <div className="absolute top-1/4 right-10 w-64 h-64 bg-teal/10 rounded-full blur-[100px]" />
           <div className="absolute bottom-1/4 left-10 w-48 h-48 bg-accent/10 rounded-full blur-[80px]" />
         </div>
-        <div className="relative container mx-auto px-4 lg:px-8 py-20 md:py-32">
+        <div className="relative container mx-auto px-4 lg:px-8 pt-32 pb-20 md:pt-36 md:pb-32">
           <div className="max-w-2xl">
             <div className="animate-fade-in-up">
               <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.25em] text-accent mb-6 bg-accent/10 px-4 py-2 rounded-full">
@@ -105,6 +112,30 @@ const Index = () => {
                   <div className="text-sm text-muted-foreground font-semibold uppercase tracking-wider">{stat.label}</div>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Farm Club */}
+      <section className="py-16 md:py-20 bg-background">
+        <div className="container mx-auto px-4 lg:px-8">
+          <div className="grid lg:grid-cols-2 gap-10 items-center bg-card border border-border rounded-2xl overflow-hidden shadow-card">
+            <img src={farmClubHero} alt="Veterinarian speaking with poultry and dairy farmers" className="w-full h-72 lg:h-full object-cover" />
+            <div className="p-8 lg:p-10">
+              <span className="inline-block text-xs font-bold uppercase tracking-[0.25em] text-secondary mb-3">Synergy Farm Club</span>
+              <h2 className="font-display text-3xl md:text-4xl text-foreground mb-4">Your Farm Deserves More Than a Supplier.</h2>
+              <p className="text-muted-foreground leading-relaxed mb-6">
+                Join Synergy Farm Club for smarter procurement, priority product access, group purchasing and exclusive farm benefits.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Link to="/farm-club/register">
+                  <Button className="bg-accent text-accent-foreground hover:bg-gold-light font-semibold">Join Farm Club</Button>
+                </Link>
+                <Link to="/farm-club">
+                  <Button variant="outline" className="border-secondary text-secondary hover:bg-secondary hover:text-secondary-foreground font-semibold">Explore Farm Club</Button>
+                </Link>
+              </div>
             </div>
           </div>
         </div>

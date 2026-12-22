@@ -1,42 +1,19 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { MapPin, Phone, Mail, Globe, MessageSquare } from "lucide-react";
+import { MapPin, Phone, Mail, Globe, MessageSquare, Facebook } from "lucide-react";
 
 const Footer = () => {
-  const [logoError, setLogoError] = useState(false);
-  const [logoSrc, setLogoSrc] = useState("/sp-logo-transparent.png");
   return (
     <footer className="bg-gradient-navy text-primary-foreground">
-      {/* Accent bar */}
       <div className="h-1 bg-gradient-accent-bar" />
       <div className="container mx-auto px-4 lg:px-8 py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           <div>
-            <div className="flex items-center gap-2 mb-4">
-              {logoError ? (
-                <div className="w-10 h-10 md:w-12 md:h-12 rounded-lg bg-gradient-cool flex items-center justify-center shrink-0">
-                  <span className="font-display text-sm md:text-base text-primary-foreground font-bold">SP</span>
-                </div>
-              ) : (
-                <img
-                  src={logoSrc}
-                  alt="Synergy Pharma logo"
-                  className="w-10 h-10 md:w-12 md:h-12 object-contain shrink-0"
-                  onError={() => {
-                    if (logoSrc !== "/sp-logo.png") {
-                      setLogoSrc("/sp-logo.png");
-                    } else if (logoSrc !== "/logo.png") {
-                      setLogoSrc("/logo.png");
-                    } else {
-                      setLogoError(true);
-                    }
-                  }}
-                />
-              )}
-              <div className="flex flex-col leading-none">
-                <span className="font-display text-lg">SYNERGY</span>
-                <span className="font-body text-[10px] font-bold uppercase tracking-[0.3em] text-teal-light">PHARMA</span>
-              </div>
+            <div className="inline-flex bg-white rounded-md px-3 py-2 mb-4">
+              <img
+                src="/synergy-logo.png"
+                alt="Synergy Pharma"
+                className="h-[4.5rem] w-auto object-contain"
+              />
             </div>
             <p className="text-primary-foreground/60 text-sm leading-relaxed">
               Pakistan's trusted pharmaceutical and animal health products distributor. EU-sourced quality, local expertise.
@@ -51,6 +28,8 @@ const Footer = () => {
                 { label: "Business Lines", path: "/services" },
                 { label: "Products", path: "/products" },
                 { label: "Partners", path: "/partners" },
+                { label: "Articles", path: "/articles" },
+                { label: "Farm Club", path: "/farm-club" },
                 { label: "Contact", path: "/contact" },
               ].map((item) => (
                 <li key={item.path}>
@@ -65,11 +44,19 @@ const Footer = () => {
           <div>
             <h4 className="font-body font-bold text-sm mb-4 uppercase tracking-wider text-accent">Products</h4>
             <ul className="space-y-2.5 text-sm text-primary-foreground/60">
-              <li>Nutritional Supplements</li>
-              <li>Biosecurity Products</li>
-              <li>Feed Additives</li>
-              <li>Phytobiotics</li>
-              <li>Toll Manufacturing</li>
+              {[
+                { label: "Nutritional Supplements", hash: "nutritional-supplements" },
+                { label: "Biosecurity Products", hash: "biosecurity" },
+                { label: "Feed Additives", hash: "feed-additives" },
+                { label: "Phytobiotics", hash: "phytobiotics" },
+                { label: "Toll Manufacturing", hash: "toll-manufacturing" },
+              ].map((item) => (
+                <li key={item.hash}>
+                  <Link to={`/products#${item.hash}`} className="hover:text-teal-light transition-colors">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -99,6 +86,14 @@ const Footer = () => {
               <li className="flex items-center gap-2.5">
                 <Globe className="w-4 h-4 text-teal-light shrink-0" />
                 <a href="https://www.synergypharma.com.pk" className="hover:text-teal-light transition-colors">www.synergypharma.com.pk</a>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Facebook className="w-4 h-4 text-teal-light shrink-0" />
+                <a href="https://www.facebook.com/share/1Fdjsx6MvN/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" className="hover:text-teal-light transition-colors">Facebook</a>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Globe className="w-4 h-4 text-teal-light shrink-0" />
+                <a href="https://dr-masud-chaudhary.vercel.app/" target="_blank" rel="noopener noreferrer" className="hover:text-teal-light transition-colors">Dr. Masud Sadiq Chaudhary</a>
               </li>
             </ul>
           </div>

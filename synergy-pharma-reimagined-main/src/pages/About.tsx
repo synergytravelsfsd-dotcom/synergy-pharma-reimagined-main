@@ -1,9 +1,21 @@
 import SectionHeading from "@/components/SectionHeading";
+import Seo from "@/components/Seo";
 import poultryFarm from "@/assets/poultry-farm.jpg";
-import { Users, Award, Heart, Target } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Users, Award, Heart, Target, Facebook, Globe, BookOpen } from "lucide-react";
+
+const facebookUrl = "https://www.facebook.com/share/1Fdjsx6MvN/?mibextid=wwXIfr";
+const profileUrl = "https://dr-masud-chaudhary.vercel.app/";
 
 const leaders = [
-  { name: "Masud Chaudhary", role: "CEO", title: "Veterinarian & Central Executive Member, Pakistan Poultry Association", color: "from-teal to-teal-light" },
+  {
+    name: "Dr. Masud Sadiq Chaudhary",
+    role: "CEO",
+    title: "DVM, MBA, MSc Precision in Animal Health. Senior Vice Chairman, Pakistan Veterinary Pharmaceuticals Association (PVPA). Ex-Central Executive Member, Pakistan Poultry Association.",
+    color: "from-teal to-teal-light",
+    facebookUrl,
+    profileUrl,
+  },
   { name: "Muhammad Amair Sadiq Chaudhary", role: "Finance Director", title: "Financial Management & Import Procurement", color: "from-accent to-gold-light" },
   { name: "Sobia Chaudhary", role: "HR Director", title: "Recruitment, Training & Vision Enforcement", color: "from-violet to-violet-light" },
   { name: "Muhammad Mashood Sadiq Chaudhary", role: "Marketing Director", title: "Market Strategy & Customer Relations", color: "from-coral to-coral-light" },
@@ -18,7 +30,12 @@ const values = [
 
 const About = () => {
   return (
-    <div className="pt-16 min-h-screen">
+    <div className="pt-24 min-h-screen">
+      <Seo
+        title="About Synergy Pharma | Animal Health Distributor Pakistan"
+        description="Learn about Synergy Pharma, a Faisalabad animal-health company established in 2008, supplying poultry, dairy and livestock businesses across Pakistan."
+        path="/about"
+      />
       <section className="relative py-24 bg-gradient-hero overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-accent/5 rounded-full blur-[120px]" />
         <div className="container mx-auto px-4 lg:px-8 relative">
@@ -75,7 +92,7 @@ const About = () => {
           <SectionHeading subtitle="Leadership" title="Meet Our Team" description="A dedicated team of professionals driving Synergy Pharma's mission forward." />
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {leaders.map((leader) => (
-              <div key={leader.name} className="bg-card rounded-xl overflow-hidden shadow-card border border-border hover:shadow-elevated transition-all duration-300">
+              <div key={leader.name} className={`bg-card rounded-xl overflow-hidden shadow-card border border-border hover:shadow-elevated transition-all duration-300 ${leader.profileUrl ? "md:col-span-2" : ""}`}>
                 <div className={`h-2 bg-gradient-to-r ${leader.color}`} />
                 <div className="p-6 text-center">
                   <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
@@ -83,7 +100,42 @@ const About = () => {
                   </div>
                   <h3 className="font-display text-lg text-foreground">{leader.name}</h3>
                   <p className="text-sm font-bold text-secondary mb-1">{leader.role}</p>
-                  <p className="text-xs text-muted-foreground">{leader.title}</p>
+                  <p className="text-sm text-muted-foreground leading-relaxed">{leader.title}</p>
+                  {(leader.facebookUrl || leader.profileUrl) && (
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
+                      {leader.profileUrl && (
+                        <a
+                          href={leader.profileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:text-accent"
+                        >
+                          <Globe className="w-4 h-4" />
+                          Website
+                        </a>
+                      )}
+                      {leader.profileUrl && (
+                        <Link
+                          to="/articles"
+                          className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:text-accent"
+                        >
+                          <BookOpen className="w-4 h-4" />
+                          Articles
+                        </Link>
+                      )}
+                      {leader.facebookUrl && (
+                        <a
+                          href={leader.facebookUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:text-accent"
+                        >
+                          <Facebook className="w-4 h-4" />
+                          Facebook
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             ))}

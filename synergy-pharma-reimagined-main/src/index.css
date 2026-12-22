@@ -6,67 +6,67 @@
 
 @layer base {
   :root {
-    --background: 220 20% 97%;
-    --foreground: 220 40% 13%;
+    --background: 36 24% 97%;
+    --foreground: 20 8% 14%;
 
     --card: 0 0% 100%;
-    --card-foreground: 220 40% 13%;
+    --card-foreground: 20 8% 14%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 220 40% 13%;
+    --popover-foreground: 20 8% 14%;
 
-    --primary: 220 72% 22%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 20 8% 14%;
+    --primary-foreground: 36 30% 98%;
 
-    --secondary: 162 63% 41%;
-    --secondary-foreground: 0 0% 100%;
+    --secondary: 20 8% 18%;
+    --secondary-foreground: 36 30% 98%;
 
-    --muted: 220 14% 92%;
-    --muted-foreground: 220 10% 42%;
+    --muted: 32 16% 93%;
+    --muted-foreground: 24 8% 38%;
 
-    --accent: 210 85% 45%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 28 91% 54%;
+    --accent-foreground: 20 8% 12%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 220 15% 88%;
-    --input: 220 15% 88%;
-    --ring: 220 72% 22%;
+    --border: 30 14% 86%;
+    --input: 30 14% 86%;
+    --ring: 28 91% 54%;
 
-    --radius: 0.75rem;
+    --radius: 0.65rem;
 
-    /* Vibrant custom tokens */
-    --navy: 220 72% 22%;
-    --navy-light: 220 55% 32%;
-    --navy-dark: 220 72% 14%;
-    --teal: 160 60% 40%;
-    --teal-light: 160 50% 52%;
-    --teal-glow: 162 63% 41%;
-    --gold: 36 95% 55%;
-    --gold-light: 36 85% 65%;
-    --coral: 4 78% 60%;
-    --coral-light: 4 70% 70%;
-    --sky: 205 80% 55%;
-    --sky-light: 205 70% 65%;
-    --violet: 258 60% 55%;
-    --violet-light: 258 50% 65%;
+    /* Brand tokens taken from the Synergy Pharma logo */
+    --navy: 20 8% 14%;
+    --navy-light: 20 7% 24%;
+    --navy-dark: 20 10% 9%;
+    --teal: 20 8% 18%;
+    --teal-light: 32 18% 78%;
+    --teal-glow: 28 91% 54%;
+    --gold: 28 91% 54%;
+    --gold-light: 30 92% 62%;
+    --coral: 22 78% 42%;
+    --coral-light: 24 70% 52%;
+    --sky: 24 10% 42%;
+    --sky-light: 28 12% 58%;
+    --violet: 20 8% 22%;
+    --violet-light: 24 8% 36%;
     --surface-elevated: 0 0% 100%;
 
     --font-display: 'DM Serif Display', serif;
     --font-body: 'Plus Jakarta Sans', sans-serif;
 
-    --gradient-hero: linear-gradient(135deg, hsl(220 72% 18%) 0%, hsl(220 55% 28%) 35%, hsl(160 60% 35%) 75%, hsl(210 85% 45%) 100%);
-    --gradient-teal: linear-gradient(135deg, hsl(162 63% 41%), hsl(162 50% 52%));
-    --gradient-navy: linear-gradient(180deg, hsl(220 72% 22%), hsl(220 72% 14%));
-    --gradient-warm: linear-gradient(135deg, hsl(160 60% 45%), hsl(210 85% 50%));
-    --gradient-cool: linear-gradient(135deg, hsl(205 80% 55%), hsl(160 60% 41%));
-    --gradient-vibrant: linear-gradient(135deg, hsl(220 72% 22%), hsl(210 85% 50%), hsl(160 60% 41%));
-    --gradient-accent-bar: linear-gradient(90deg, hsl(160 60% 41%), hsl(210 85% 50%));
-    --shadow-card: 0 4px 24px -4px hsl(220 72% 22% / 0.08);
-    --shadow-elevated: 0 16px 48px -8px hsl(220 72% 22% / 0.15);
-    --shadow-glow-teal: 0 0 30px -5px hsl(162 63% 41% / 0.3);
-    --shadow-glow-gold: 0 0 30px -5px hsl(36 95% 55% / 0.3);
+    --gradient-hero: linear-gradient(135deg, hsl(20 10% 10%) 0%, hsl(20 8% 16%) 48%, hsl(24 28% 22%) 78%, hsl(28 70% 38%) 100%);
+    --gradient-teal: linear-gradient(135deg, hsl(20 8% 16%), hsl(20 7% 26%));
+    --gradient-navy: linear-gradient(180deg, hsl(20 10% 12%), hsl(20 10% 8%));
+    --gradient-warm: linear-gradient(135deg, hsl(28 91% 48%), hsl(24 80% 40%));
+    --gradient-cool: linear-gradient(135deg, hsl(20 8% 16%), hsl(28 70% 42%));
+    --gradient-vibrant: linear-gradient(135deg, hsl(20 8% 14%), hsl(28 91% 48%));
+    --gradient-accent-bar: linear-gradient(90deg, hsl(28 91% 54%), hsl(24 80% 42%));
+    --shadow-card: 0 4px 24px -4px hsl(20 10% 10% / 0.08);
+    --shadow-elevated: 0 16px 48px -8px hsl(20 10% 10% / 0.14);
+    --shadow-glow-teal: 0 0 24px -8px hsl(28 91% 54% / 0.28);
+    --shadow-glow-gold: 0 8px 24px -10px hsl(28 91% 42% / 0.45);
 
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;

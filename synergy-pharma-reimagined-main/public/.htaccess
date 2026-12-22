@@ -1,7 +1,18 @@
 RewriteEngine On
 RewriteBase /
+
 RewriteRule ^index\.html$ - [L]
+
+# Farm Club API. Pass the original path so PHP routing still works after rewrite.
+RewriteRule ^api/farm-club/?$ api/farm-club/index.php?__path= [L,QSA]
+RewriteRule ^api/farm-club/(.*)$ api/farm-club/index.php?__path=$1 [L,QSA]
+
+# Keep public app routes on the React site even if a leftover folder exists on the host.
+RewriteRule ^(about|services|partners|contact|articles|farm-club)(/.*)?$ /index.html [L]
+RewriteRule ^products/?$ /index.html [L]
+
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule . - [L]
+
 RewriteRule . /index.html [L]

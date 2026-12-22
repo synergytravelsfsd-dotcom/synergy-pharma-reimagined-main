@@ -5,6 +5,7 @@ import tollManufacturing from "@/assets/toll-manufacturing.jpg";
 import biosecurityImg from "@/assets/biosecurity-products.jpg";
 import feedImg from "@/assets/feed-additives.jpg";
 import euSourcing from "@/assets/eu-sourcing.jpg";
+import Seo from "@/components/Seo";
 
 const services = [
   {
@@ -51,7 +52,12 @@ const services = [
 
 const Services = () => {
   return (
-    <div className="pt-16 min-h-screen">
+    <div className="pt-24 min-h-screen">
+      <Seo
+        title="Business Lines | Synergy Pharma Pakistan"
+        description="Import and distribution, toll manufacturing, export agency and official representation services from Synergy Pharma in Pakistan."
+        path="/services"
+      />
       <section className="relative py-16 md:py-24 bg-gradient-hero overflow-hidden">
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-accent/5 rounded-full blur-[120px]" />
         <div className="container mx-auto px-4 lg:px-8 relative">
