@@ -328,7 +328,14 @@ const Dashboard = () => {
                   <>
                     <p className="text-sm">Status: {scale.ambassador.status}</p>
                     <p className="text-sm">Referral code: {scale.ambassador.status === "active" ? scale.ambassador.code : "Available after activation"}</p>
-                    {scale.ambassador.status === "active" && <p className="text-sm">Share `/farm-club/register?ref=${scale.ambassador.code}`</p>}
+                    {scale.ambassador.status === "active" && (
+                      <p className="text-sm">
+                        Share{" "}
+                        <Link to={`/farm-club/register?ref=${encodeURIComponent(scale.ambassador.code)}`} className="text-secondary underline">
+                          /farm-club/register?ref={scale.ambassador.code}
+                        </Link>
+                      </p>
+                    )}
                     {scale.referrals.map((referral) => (
                       <p key={referral.id} className="text-sm">Referral {referral.status}</p>
                     ))}

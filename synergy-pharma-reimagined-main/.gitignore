@@ -16,6 +16,7 @@ data/farm-club-uploads/
 public/api/farm-club/config.php
 public/api/farm-club/data/*.sqlite
 public/api/farm-club/data/uploads/
+public/api/farm-club/data/contact-messages.jsonl
 
 # Editor directories and files
 .vscode/*

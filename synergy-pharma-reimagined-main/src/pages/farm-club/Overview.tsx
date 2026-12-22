@@ -20,7 +20,13 @@ const benefits = [
   { icon: HeartPulse, title: "Planned farm procurement", text: "Match purchasing to flock or herd cycles instead of last-minute buying." },
 ];
 
-const steps = ["Register", "Select Membership", "Explore Offers", "Reserve Products", "Receive Farm Benefits"];
+const steps = [
+  { label: "Register", path: "/farm-club/register" },
+  { label: "Select Membership", path: "/farm-club/membership" },
+  { label: "Explore Offers", path: "/farm-club/catalogue" },
+  { label: "Reserve Products", path: "/farm-club/pre-book" },
+  { label: "Receive Farm Benefits", path: "/farm-club/rewards" },
+];
 
 const faqs = [
   { q: "Is Farm Club a separate website?", a: "No. Synergy Farm Club is part of synergypharma.com.pk and uses the same Synergy Pharma team and contact channels." },
@@ -97,10 +103,14 @@ const Overview = () => {
         <SectionHeading subtitle="How It Works" title="Five steps from registration to farm benefits" />
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
           {steps.map((step, index) => (
-            <div key={step} className="bg-card rounded-xl p-5 border border-border text-center">
+            <Link
+              key={step.path}
+              to={step.path}
+              className="bg-card rounded-xl p-5 border border-border text-center hover:shadow-elevated hover:border-secondary/40 transition-shadow"
+            >
               <div className="w-9 h-9 rounded-full bg-secondary text-secondary-foreground font-bold flex items-center justify-center mx-auto mb-3">{index + 1}</div>
-              <p className="text-sm font-semibold">{step}</p>
-            </div>
+              <p className="text-sm font-semibold">{step.label}</p>
+            </Link>
           ))}
         </div>
       </div>
@@ -144,7 +154,7 @@ const Overview = () => {
 
     <section className="py-16 bg-background">
       <div className="container mx-auto px-4 lg:px-8">
-        <SectionHeading subtitle="Knowledge Centre" title="Technical guidance after veterinary review" description="Published Farm Club articles appear in the knowledge centre. No placeholder technical claims are shown." />
+        <SectionHeading subtitle="Knowledge Centre" title="Writings and reviewed farm guidance" description="Published articles by Dr. Masud Sadiq Chaudhary appear in the knowledge centre. Farm Club technical articles appear only after veterinary review." />
         <Link to="/farm-club/knowledge" className="text-sm font-semibold text-secondary">Open the knowledge centre →</Link>
       </div>
     </section>

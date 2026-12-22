@@ -106,7 +106,7 @@ function ImportCampaignList({ type }: { type: "prebook" | "drop" }) {
     <div className="space-y-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
       {notice && <p className="text-sm text-secondary font-medium">{notice}</p>}
-      {campaigns.length === 0 && (
+      {!error && campaigns.length === 0 && (
         <div className="max-w-3xl mx-auto">
           <EmptyCampaignState
             title={type === "drop" ? "No import drop is currently scheduled" : "No import campaigns are open for booking"}
@@ -219,7 +219,7 @@ function CollectiveList() {
     <div className="space-y-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
       {notice && <p className="text-sm text-secondary font-medium">{notice}</p>}
-      {campaigns.length === 0 && (
+      {!error && campaigns.length === 0 && (
         <div className="max-w-3xl mx-auto">
           <EmptyCampaignState
             title="No collective buying campaigns are open"
@@ -314,11 +314,16 @@ export const ProductDrops = () => (
 export const Rewards = () => {
   const [rules, setRules] = useState<{ id: string; label: string; percent: number; fixedPkr: number; notes?: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     farmClubApi.publicRewards().then((result) => {
       setLoading(false);
-      if (result.ok) setRules(result.data.rules as typeof rules);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setRules(result.data.rules as typeof rules);
     });
   }, []);
 
@@ -332,7 +337,8 @@ export const Rewards = () => {
       intro="Rewards are purchasing credits, not cash, interest or investment returns. Credits are issued only under approved commercial rules."
     >
       {loading && <p className="text-muted-foreground">Loading published reward rules...</p>}
-      {!loading && rules.length === 0 && (
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {!loading && !error && rules.length === 0 && (
         <div className="max-w-3xl mx-auto">
           <EmptyCampaignState
             title="Reward rules have not been published yet"
