@@ -92,11 +92,11 @@ const Header = () => {
         </nav>
 
         <div className="hidden xl:flex items-center gap-2 2xl:gap-3 shrink-0">
-          <a href="tel:+923008562221" className="hidden 2xl:flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap">
+          <a href="tel:+923008562221" className="hidden min-[1400px]:flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap">
             <Phone className="w-4 h-4" />
             +92 300 8562221
           </a>
-          <a href="tel:+923008562221" className="2xl:hidden p-2 text-muted-foreground hover:text-foreground transition-colors" aria-label="Call +92 300 8562221">
+          <a href="tel:+923008562221" className="min-[1400px]:hidden p-2 text-muted-foreground hover:text-foreground transition-colors" aria-label="Call +92 300 8562221">
             <Phone className="w-4 h-4" />
           </a>
           <Link to="/contact">
