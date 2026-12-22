@@ -4,7 +4,7 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import Seo from "@/components/Seo";
 import { getArticle, type ArticleBlock } from "@/lib/articles";
 
-const ArticleBody = ({ blocks }: { blocks: ArticleBlock[] }) => (
+export const ArticleBody = ({ blocks }: { blocks: ArticleBlock[] }) => (
   <div className="space-y-5">
     {blocks.map((block, index) => {
       if (block.type === "h2") {
@@ -76,9 +76,14 @@ const Article = () => {
         <Seo title="Article not found | Synergy Pharma" description="The requested article could not be found." path={`/articles/${slug ?? ""}`} noIndex />
         <div className="text-center px-4">
           <h1 className="font-display text-3xl text-foreground mb-3">Article not found</h1>
-          <Link to="/articles" className="text-primary font-semibold hover:text-accent">
-            Back to articles
-          </Link>
+          <div className="flex flex-col items-center gap-2">
+            <Link to="/articles" className="text-primary font-semibold hover:text-accent">
+              Back to articles
+            </Link>
+            <Link to="/farm-club/knowledge" className="text-sm font-semibold text-secondary hover:text-accent">
+              Back to Knowledge Centre
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -88,10 +93,15 @@ const Article = () => {
     <div className="pt-24 min-h-screen bg-background">
       <Seo title={`${article.title} | Synergy Pharma`} description={article.summary} path={`/articles/${article.slug}`} />
       <article className="container mx-auto px-4 lg:px-8 py-16 max-w-3xl">
-        <Link to="/articles" className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:text-accent mb-8">
-          <ArrowLeft className="w-4 h-4" />
-          All articles
-        </Link>
+        <div className="flex flex-wrap items-center gap-4 mb-8">
+          <Link to="/articles" className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:text-accent">
+            <ArrowLeft className="w-4 h-4" />
+            All articles
+          </Link>
+          <Link to="/farm-club/knowledge" className="text-sm font-semibold text-secondary hover:text-accent">
+            Knowledge Centre
+          </Link>
+        </div>
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent mb-4">{article.publishedLabel}</p>
         <h1 className="font-display text-3xl md:text-4xl text-foreground mb-4">{article.title}</h1>
         <p className="text-foreground font-semibold">Dr. Masud Sadiq Chaudhary</p>

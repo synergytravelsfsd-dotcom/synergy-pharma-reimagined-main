@@ -25,6 +25,10 @@ const Articles = () => {
             <p className="text-primary-foreground/70 text-lg leading-relaxed">
               Articles first published by the Pakistan Veterinary Pharmaceuticals Association on regulation, antimicrobial stewardship, One Health, and the future of poultry and dairy production.
             </p>
+            <Link to="/farm-club/knowledge" className="inline-flex items-center gap-2 mt-6 text-sm font-semibold text-primary-foreground hover:text-accent">
+              Open these writings in the Farm Club Knowledge Centre
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
         </div>
       </section>

@@ -4,7 +4,8 @@ import Seo from "@/components/Seo";
 import { EmptyCampaignState, FarmClubHero, FarmClubSubnav } from "@/components/farm-club/FarmClubLayout";
 import { farmClubApi } from "@/lib/farmClub/api";
 import { KNOWLEDGE_CATEGORIES } from "@/lib/farmClub/knowledge";
-import { articles as publishedWritings } from "@/lib/articles";
+import { articles as publishedWritings, getArticle } from "@/lib/articles";
+import { ArticleBody } from "@/pages/Article";
 
 type Article = {
   slug: string;
@@ -58,14 +59,15 @@ export const KnowledgeCentre = () => {
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent mb-2">Writing</p>
               <h2 className="font-display text-3xl">Articles by Dr. Masud Sadiq Chaudhary</h2>
               <p className="text-sm text-muted-foreground mt-2 max-w-2xl">These articles were first published by the Pakistan Veterinary Pharmaceuticals Association. They are writings, not Farm Club technical drafts.</p>
+              <Link to="/articles" className="inline-block mt-3 text-sm font-semibold text-secondary">View the articles page →</Link>
             </div>
             <div className="grid md:grid-cols-2 gap-5">
               {publishedWritings.map((article) => (
-                <Link key={article.slug} to={`/articles/${article.slug}`} className="bg-card border border-border rounded-xl p-5 shadow-card">
+                <Link key={article.slug} to={`/farm-club/knowledge/${article.slug}`} className="bg-card border border-border rounded-xl p-5 shadow-card">
                   <p className="text-xs font-semibold uppercase tracking-wide text-secondary">{article.publishedLabel} · {article.sourceLabel}</p>
                   <h3 className="font-display text-2xl mt-2 mb-2">{article.title}</h3>
                   <p className="text-sm text-muted-foreground">{article.summary}</p>
-                  <p className="text-xs mt-3">Read article</p>
+                  <p className="text-xs font-semibold text-secondary mt-3">Read article</p>
                 </Link>
               ))}
             </div>
@@ -107,11 +109,13 @@ export const KnowledgeCentre = () => {
 
 export const KnowledgeArticle = () => {
   const { slug } = useParams();
+  const writing = slug ? getArticle(slug) : undefined;
   const [article, setArticle] = useState<Article | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!slug) return;
+    window.scrollTo(0, 0);
+    if (!slug || writing) return;
     farmClubApi.knowledgeArticle(slug).then((result) => {
       if (!result.ok) {
         setError(result.error);
@@ -119,7 +123,32 @@ export const KnowledgeArticle = () => {
       }
       setArticle(result.data.article as Article);
     });
-  }, [slug]);
+  }, [slug, writing]);
+
+  if (writing) {
+    return (
+      <div className="pt-24 min-h-screen">
+        <Seo
+          title={`${writing.title} | Farm Club Knowledge Centre`}
+          description={writing.summary}
+          path={`/farm-club/knowledge/${writing.slug}`}
+        />
+        <FarmClubSubnav />
+        <FarmClubHero eyebrow="Knowledge Centre" title={writing.title} description={writing.summary} />
+        <section className="py-16">
+          <div className="container mx-auto px-4 lg:px-8 max-w-3xl space-y-4">
+            <p className="text-sm text-muted-foreground">{writing.publishedLabel} · {writing.sourceLabel} · Writing by Dr. Masud Sadiq Chaudhary</p>
+            {writing.credentials && <p className="text-sm">{writing.credentials}</p>}
+            <ArticleBody blocks={writing.blocks} />
+            <div className="flex flex-wrap gap-4 pt-4">
+              <Link to="/farm-club/knowledge" className="text-sm font-semibold text-secondary">Back to knowledge centre</Link>
+              <Link to={`/articles/${writing.slug}`} className="text-sm font-semibold text-secondary">Open on the articles page</Link>
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="pt-24 min-h-screen">
