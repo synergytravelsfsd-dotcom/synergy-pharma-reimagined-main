@@ -135,4 +135,21 @@ export const farmClubApi = {
     if (!res.ok) return { ok: false as const, error: "Unable to export the Excel report." };
     return { ok: true as const, blob: await res.blob() };
   },
+  credit: () => request<unknown>("/api/farm-club/me/credit"),
+  reportFlockLoss: (payload: unknown) => request<{ event: unknown; notice: string }>("/api/farm-club/me/credit/flock-loss", { method: "POST", body: JSON.stringify(payload) }),
+  requestCreditExtension: (payload: unknown) => request<{ event: unknown; notice: string }>("/api/farm-club/me/credit/extension", { method: "POST", body: JSON.stringify(payload) }),
+  adminCredit: () => request<unknown>("/api/farm-club/admin/credit"),
+  adminCreditSettings: (payload: unknown) => request<{ settings: unknown }>("/api/farm-club/admin/credit/settings", { method: "PATCH", body: JSON.stringify(payload) }),
+  adminCreditAccount: (farmerId: string, payload: unknown) => request<{ account: unknown }>(`/api/farm-club/admin/credit/accounts/${farmerId}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  adminCreditInvoice: (payload: unknown) => request<{ invoice: unknown }>("/api/farm-club/admin/credit/invoices", { method: "POST", body: JSON.stringify(payload) }),
+  adminCreditPayment: (payload: unknown) => request<{ invoice: unknown }>("/api/farm-club/admin/credit/payments", { method: "POST", body: JSON.stringify(payload) }),
+  adminCreditEvent: (id: string, payload: unknown) => request<{ success: boolean }>(`/api/farm-club/admin/credit/events/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  adminCreditSupplier: (payload: unknown) => request<{ supplier: unknown }>("/api/farm-club/admin/credit/suppliers", { method: "POST", body: JSON.stringify(payload) }),
+  adminCreditSupplierEntry: (id: string, payload: unknown) => request<{ supplier: unknown }>(`/api/farm-club/admin/credit/suppliers/${id}/entries`, { method: "POST", body: JSON.stringify(payload) }),
+  adminCreditShipment: (payload: unknown) => request<{ shipment: unknown }>("/api/farm-club/admin/credit/shipments", { method: "POST", body: JSON.stringify(payload) }),
+  adminCreditExport: async (type = "receivables") => {
+    const res = await fetch(`/api/farm-club/admin/credit/export?type=${encodeURIComponent(type)}`, { credentials: "include" });
+    if (!res.ok) return { ok: false as const, error: "Unable to export the credit report." };
+    return { ok: true as const, blob: await res.blob() };
+  },
 };

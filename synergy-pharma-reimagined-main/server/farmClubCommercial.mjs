@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPendingPurchaseReward, notifyFarmer } from "./farmClubRetention.mjs";
+import { creditBookingBlock } from "./farmClubCredit.mjs";
 
 const PRODUCT_CATEGORIES = ["nutritional-supplements", "biosecurity", "feed-additives", "phytobiotics", "veterinary-medicines"];
 
@@ -402,6 +403,8 @@ export async function handleCommercialRequest({ req, res, db, pathname, url, jso
     if (!canBookAsMember(farmer, campaign.member_first)) {
       return reply(json, res, 403, { error: campaign.member_first ? "This campaign is reserved for verified, active Farm Club members." : "Synergy must verify your farm before a reservation can be submitted." });
     }
+    const creditBlock = creditBookingBlock(db, session.farmer_id);
+    if (creditBlock) return reply(json, res, 409, { error: creditBlock });
     if (campaign.status !== "open") return reply(json, res, 409, { error: "This campaign is not open for booking." });
     if (campaign.booking_deadline && new Date(campaign.booking_deadline).getTime() < Date.now()) {
       return reply(json, res, 409, { error: "The booking deadline has passed." });

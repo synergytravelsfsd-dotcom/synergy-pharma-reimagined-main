@@ -92,7 +92,7 @@ const Membership = () => {
             </table>
           </div>
           <p className="text-sm text-muted-foreground mt-6">
-            Paid memberships remain pending until finance confirms payment. Strategic Farm Partner terms are agreed individually.
+            Paid memberships remain pending until finance confirms payment. Strategic Farm Partner terms are agreed individually. Membership does not approve credit. Any poultry credit facility is assessed separately and, where approved, has a written limit and a repayment date counted from product delivery.
           </p>
           <div className="mt-8">
             <WhatsAppButton intent="membership" label="Ask about membership" />

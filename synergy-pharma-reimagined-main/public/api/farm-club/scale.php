@@ -33,10 +33,12 @@ function can_access_admin_path(string $role, string $path, string $method = "GET
     }
     return false;
   };
-  if ($role === "ceo") return $starts("/admin/reports", "/admin/analytics", "/admin/targets", "/admin/farmers", "/admin/export", "/admin/plans", "/admin/regions", "/admin/marketing-spend", "/admin/deletions");
-  if ($role === "finance") return $starts("/admin/reports", "/admin/advances", "/admin/renewals", "/admin/loyalty", "/admin/bookings", "/admin/expenses", "/admin/farmers", "/admin/settings", "/admin/marketing-spend");
-  if ($role === "sales") return $starts("/admin/farmers", "/admin/export", "/admin/regions", "/admin/officers", "/admin/ambassadors", "/admin/referrals", "/admin/directory", "/admin/analytics", "/admin/campaigns");
-  if ($role === "procurement") return $starts("/admin/products", "/admin/campaigns", "/admin/collective", "/admin/bookings", "/admin/costs", "/admin/uploads");
+  if ($role === "ceo") return $starts("/admin/reports", "/admin/analytics", "/admin/targets", "/admin/farmers", "/admin/export", "/admin/plans", "/admin/regions", "/admin/marketing-spend", "/admin/deletions", "/admin/credit");
+  if ($role === "finance") return $starts("/admin/reports", "/admin/advances", "/admin/renewals", "/admin/loyalty", "/admin/bookings", "/admin/expenses", "/admin/farmers", "/admin/settings", "/admin/marketing-spend", "/admin/credit");
+  if ($role === "sales") return $starts("/admin/farmers", "/admin/export", "/admin/regions", "/admin/officers", "/admin/ambassadors", "/admin/referrals", "/admin/directory", "/admin/analytics", "/admin/campaigns") || ($method === "GET" && $starts("/admin/credit"));
+  if ($role === "procurement") return $starts("/admin/products", "/admin/campaigns", "/admin/collective", "/admin/bookings", "/admin/costs", "/admin/uploads") || ($starts("/admin/credit/shipments") || ($method === "GET" && $path === "/admin/credit"));
+  if ($role === "credit_controller") return $starts("/admin/credit", "/admin/farmers", "/admin/bookings");
+  if ($role === "farm_relationship") return $starts("/admin/farmers") || ($method === "GET" && $starts("/admin/credit"));
   if ($role === "regulatory") return $starts("/admin/products", "/admin/campaigns", "/admin/knowledge") && ($method === "GET" || $method === "PATCH" || $method === "POST");
   if ($role === "technical_support") return $starts("/admin/tickets", "/admin/farmers", "/admin/notifications", "/admin/knowledge");
   if ($role === "customer_support") return $starts("/admin/tickets", "/admin/farmers", "/admin/notifications", "/admin/deletions");
@@ -596,7 +598,7 @@ function handle_scale_request(PDO $db, string $method, string $path, ?array $adm
     $body = body_json();
     $username = substr(trim((string)($body["username"] ?? "")), 0, 40);
     $password = (string)($body["password"] ?? "");
-    $staffRole = in_array($body["role"] ?? "", ["super_administrator", "ceo", "finance", "sales", "procurement", "regulatory", "technical_support", "customer_support"], true) ? $body["role"] : "";
+    $staffRole = in_array($body["role"] ?? "", ["super_administrator", "ceo", "finance", "sales", "procurement", "regulatory", "technical_support", "customer_support", "credit_controller", "farm_relationship"], true) ? $body["role"] : "";
     if ($username === "" || strlen($password) < 8 || $staffRole === "") json_out(422, ["error" => "Enter a username, password of at least 8 characters and a staff role."]);
     $staffId = scale_id();
     $db->prepare("INSERT INTO staff_users (id, username, password_hash, role, active, created_at) VALUES (?, ?, ?, ?, 1, ?)")
@@ -614,7 +616,7 @@ function handle_scale_request(PDO $db, string $method, string $path, ?array $adm
     $staff = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$staff) json_out(404, ["error" => "Staff account not found."]);
     $username = array_key_exists("username", $body) ? substr(trim((string)$body["username"]), 0, 40) : $staff["username"];
-    $staffRole = in_array($body["role"] ?? "", ["super_administrator", "ceo", "finance", "sales", "procurement", "regulatory", "technical_support", "customer_support"], true) ? $body["role"] : $staff["role"];
+    $staffRole = in_array($body["role"] ?? "", ["super_administrator", "ceo", "finance", "sales", "procurement", "regulatory", "technical_support", "customer_support", "credit_controller", "farm_relationship"], true) ? $body["role"] : $staff["role"];
     $active = array_key_exists("active", $body) ? (!empty($body["active"]) ? 1 : 0) : (int)$staff["active"];
     if ($username === "") json_out(422, ["error" => "Enter a staff username."]);
     $dup = $db->prepare("SELECT id FROM staff_users WHERE username = ? AND id != ?");

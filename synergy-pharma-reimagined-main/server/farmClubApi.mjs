@@ -3,6 +3,7 @@ import { ensureCommercialSchema, handleCommercialRequest } from "./farmClubComme
 import { ensureRetentionSchema, handleRetentionRequest, notifyFarmer } from "./farmClubRetention.mjs";
 import { applyReferral, assignFarmerTerritory, authenticateStaff, canAccessAdminPath, ensureScaleSchema, handleScaleRequest, recordAnalyticsEvent } from "./farmClubScale.mjs";
 import { ensureContentSchema, handleContentRequest } from "./farmClubContent.mjs";
+import { ensureCreditSchema, handleCreditRequest } from "./farmClubCredit.mjs";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -148,6 +149,7 @@ function getDb() {
   ensureRetentionSchema(db);
   ensureScaleSchema(db);
   ensureContentSchema(db);
+  ensureCreditSchema(db);
   const count = db.prepare("SELECT COUNT(*) AS c FROM plans").get().c;
   if (!count) {
     const insert = db.prepare("INSERT INTO plans (id, name, price_pkr, billing, summary, benefits) VALUES (?, ?, ?, ?, ?, ?)");
@@ -492,6 +494,11 @@ export async function handleFarmClubRequest(req, res) {
       req, res, db: database, pathname, json, readBody, currentSession, parseCookies,
     });
     if (content) return;
+
+    const credit = await handleCreditRequest({
+      req, res, db: database, pathname, url, json, readBody, currentSession, adminSession,
+    });
+    if (credit) return;
 
     return json(res, 404, { error: "Farm Club endpoint not found." });
   } catch (error) {

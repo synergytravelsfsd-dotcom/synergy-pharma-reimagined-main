@@ -28,6 +28,12 @@ Farm Club is part of the existing Synergy Pharma website. Existing pages, URLs, 
 
 Phase 1 established registration, membership and admin. Later phases added commercial operations, retention, regional reporting and staff roles. Knowledge centre publishing and approved online payment or WhatsApp Business providers remain later work. Public pages show honest empty states rather than invented campaigns, stock or testimonials.
 
+## Credit and working capital
+
+Membership does not approve credit. Credit accounts, invoices, collections, local supplier ledgers and import shipments are stored separately from membership advances. Confirmed commercial terms: Rs 13 million is the original facility from two local manufacturers, not the current outstanding balance; poultry credit of 60 days starts on product delivery; import credit of 120 days starts on the Bill of Lading date, with no advance or pre-arrival charges. A flock loss does not cancel an invoice. Current supplier outstanding balances are recorded on the ledgers. Farmer dashboards show only that farm’s credit records.
+
+The operating draft in `docs/FARM_CLUB_CREDIT_COLLECTIONS_POLICY.md` adds the 23 December 2026 books rules: new unsecured supply is blocked when an account has an outstanding balance and no collection in the last 60 days; a new import order is blocked while an import shipment is overdue; cash received is applied to the oldest due invoice; and no safe farmer-credit ceiling is set until receivable aging exists.
+
 ## Security notes
 
 - Database files and `config.php` are denied by `.htaccess`

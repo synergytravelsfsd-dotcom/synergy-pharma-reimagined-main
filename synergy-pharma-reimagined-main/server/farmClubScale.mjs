@@ -1,7 +1,7 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { notifyFarmer } from "./farmClubRetention.mjs";
 
-const STAFF_ROLES = ["super_administrator", "ceo", "finance", "sales", "procurement", "regulatory", "technical_support", "customer_support"];
+const STAFF_ROLES = ["super_administrator", "ceo", "finance", "sales", "procurement", "regulatory", "technical_support", "customer_support", "credit_controller", "farm_relationship"];
 const TICKET_KINDS = ["technical", "commercial", "order", "account"];
 const EVENT_TYPES = ["page_view", "whatsapp_click"];
 
@@ -84,10 +84,12 @@ export function canAccessAdminPath(role, pathname, method = "GET") {
   if (path === "/admin/me" || path === "/admin/login") return true;
   if (role === "super_administrator") return true;
   const starts = (...prefixes) => prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(prefix));
-  if (role === "ceo") return starts("/admin/reports", "/admin/analytics", "/admin/targets", "/admin/farmers", "/admin/export", "/admin/plans", "/admin/regions", "/admin/marketing-spend", "/admin/deletions");
-  if (role === "finance") return starts("/admin/reports", "/admin/advances", "/admin/renewals", "/admin/loyalty", "/admin/bookings", "/admin/expenses", "/admin/farmers", "/admin/settings", "/admin/marketing-spend");
-  if (role === "sales") return starts("/admin/farmers", "/admin/export", "/admin/regions", "/admin/officers", "/admin/ambassadors", "/admin/referrals", "/admin/directory", "/admin/analytics", "/admin/campaigns");
-  if (role === "procurement") return starts("/admin/products", "/admin/campaigns", "/admin/collective", "/admin/bookings", "/admin/costs", "/admin/uploads");
+  if (role === "ceo") return starts("/admin/reports", "/admin/analytics", "/admin/targets", "/admin/farmers", "/admin/export", "/admin/plans", "/admin/regions", "/admin/marketing-spend", "/admin/deletions", "/admin/credit");
+  if (role === "finance") return starts("/admin/reports", "/admin/advances", "/admin/renewals", "/admin/loyalty", "/admin/bookings", "/admin/expenses", "/admin/farmers", "/admin/settings", "/admin/marketing-spend", "/admin/credit");
+  if (role === "sales") return starts("/admin/farmers", "/admin/export", "/admin/regions", "/admin/officers", "/admin/ambassadors", "/admin/referrals", "/admin/directory", "/admin/analytics", "/admin/campaigns") || (method === "GET" && starts("/admin/credit"));
+  if (role === "procurement") return starts("/admin/products", "/admin/campaigns", "/admin/collective", "/admin/bookings", "/admin/costs", "/admin/uploads") || starts("/admin/credit/shipments") || (method === "GET" && path === "/admin/credit");
+  if (role === "credit_controller") return starts("/admin/credit", "/admin/farmers", "/admin/bookings");
+  if (role === "farm_relationship") return starts("/admin/farmers") || (method === "GET" && starts("/admin/credit"));
   if (role === "regulatory") return starts("/admin/products", "/admin/campaigns", "/admin/knowledge") && (method === "GET" || method === "PATCH" || method === "POST");
   if (role === "technical_support") return starts("/admin/tickets", "/admin/farmers", "/admin/notifications", "/admin/knowledge");
   if (role === "customer_support") return starts("/admin/tickets", "/admin/farmers", "/admin/notifications", "/admin/deletions");

@@ -15,7 +15,7 @@ const DairyLivestock = () => (
     <FarmClubHero
       eyebrow="Dairy & Livestock Farm Club"
       title="Procurement support for dairy and livestock businesses"
-      description="Register commercial dairy farms, cattle farms, breeders and calf-rearing operations for membership and planned animal-health purchasing."
+      description="Register commercial dairy farms, cattle farms, breeders and calf-rearing operations for membership and planned animal-health purchasing. Membership does not approve credit. Dairy and livestock credit, where offered, starts with shorter controlled limits."
     />
     <section className="py-16">
       <div className="container mx-auto px-4 lg:px-8 grid lg:grid-cols-2 gap-10 items-center">

@@ -28,14 +28,14 @@ const Catalogue = () => {
     <div className="pt-24 min-h-screen">
       <Seo
         title="Farm Club Product Catalogue | Synergy Pharma"
-        description="Approved Farm Club products appear here only after regulatory review. No placeholder stock is shown."
+        description="Approved Farm Club products with published farmer prices. Trader and distributor prices are not shown."
         path="/farm-club/catalogue"
       />
       <FarmClubSubnav />
       <FarmClubHero
         eyebrow="Product Catalogue"
         title="Approved Farm Club products"
-        description="This catalogue lists only products that Synergy has marked as regulatorily approved. Availability and prices appear when they have been published."
+        description="This catalogue lists only products that Synergy has marked as regulatorily approved. Published prices are farmer prices from the list effective 15 December 2026. Prices can change without prior notice."
       />
       <section className="py-16">
         <div className="container mx-auto px-4 lg:px-8">
@@ -62,7 +62,11 @@ const Catalogue = () => {
                 <p className="text-sm">Origin: {product.countryOfOrigin || "To be confirmed"}</p>
                 <p className="text-sm">Pack: {product.packSize || "To be confirmed"}</p>
                 <p className="text-sm">Availability: {product.availability === "available" ? "Published as available" : "Not currently listed as available"}</p>
-                {product.unitPricePkr != null && <p className="text-sm font-semibold mt-2">{formatPkr(product.unitPricePkr)}</p>}
+                {product.unitPricePkr != null && (
+                  <p className="text-sm font-semibold mt-2">
+                    Farmer price{product.pricePackSize ? ` (${product.pricePackSize})` : ""}: {formatPkr(product.unitPricePkr)}
+                  </p>
+                )}
                 <Button asChild variant="outline" size="sm" className="mt-4">
                   <Link to="/farm-club/pre-book">View booking campaigns</Link>
                 </Button>

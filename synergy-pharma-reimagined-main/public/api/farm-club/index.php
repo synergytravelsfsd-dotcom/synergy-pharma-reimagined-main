@@ -106,6 +106,7 @@ require __DIR__ . "/commercial.php";
 require __DIR__ . "/retention.php";
 require __DIR__ . "/scale.php";
 require __DIR__ . "/content.php";
+require __DIR__ . "/credit.php";
 
 try {
   $db = new PDO("sqlite:" . $dbPath);
@@ -192,6 +193,7 @@ ensure_commercial_schema($db);
 ensure_retention_schema($db);
 ensure_scale_schema($db);
 ensure_content_schema($db);
+ensure_credit_schema($db);
 
 function too_many(PDO $db, string $ip, string $action, int $limit, int $windowMs): bool {
   $since = (int)(microtime(true) * 1000) - $windowMs;
@@ -475,5 +477,6 @@ handle_commercial_request($db, $method, $path, $adminSession ?? null);
 handle_retention_request($db, $method, $path, $adminSession ?? null);
 handle_scale_request($db, $method, $path, $adminSession ?? null);
 handle_content_request($db, $method, $path, $adminSession ?? null);
+handle_credit_request($db, $method, $path, $adminSession ?? null);
 
 json_out(404, ["error" => "Farm Club endpoint not found."]);

@@ -9,6 +9,8 @@ export const STAFF_ROLES = [
   "regulatory",
   "technical_support",
   "customer_support",
+  "credit_controller",
+  "farm_relationship",
 ] as const;
 
 export type StaffRole = (typeof STAFF_ROLES)[number];
@@ -134,16 +136,25 @@ export function canAccessAdminPath(role: string, pathname: string, method = "GET
   const starts = (...prefixes: string[]) => prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(prefix));
 
   if (role === "ceo") {
-    return starts("/admin/reports", "/admin/analytics", "/admin/targets", "/admin/farmers", "/admin/export", "/admin/plans", "/admin/regions", "/admin/marketing-spend", "/admin/deletions");
+    return starts("/admin/reports", "/admin/analytics", "/admin/targets", "/admin/farmers", "/admin/export", "/admin/plans", "/admin/regions", "/admin/marketing-spend", "/admin/deletions", "/admin/credit");
   }
   if (role === "finance") {
-    return starts("/admin/reports", "/admin/advances", "/admin/renewals", "/admin/loyalty", "/admin/bookings", "/admin/expenses", "/admin/farmers", "/admin/settings", "/admin/marketing-spend");
+    return starts("/admin/reports", "/admin/advances", "/admin/renewals", "/admin/loyalty", "/admin/bookings", "/admin/expenses", "/admin/farmers", "/admin/settings", "/admin/marketing-spend", "/admin/credit");
   }
   if (role === "sales") {
-    return starts("/admin/farmers", "/admin/export", "/admin/regions", "/admin/officers", "/admin/ambassadors", "/admin/referrals", "/admin/directory", "/admin/analytics", "/admin/campaigns");
+    return starts("/admin/farmers", "/admin/export", "/admin/regions", "/admin/officers", "/admin/ambassadors", "/admin/referrals", "/admin/directory", "/admin/analytics", "/admin/campaigns")
+      || (method === "GET" && starts("/admin/credit"));
   }
   if (role === "procurement") {
-    return starts("/admin/products", "/admin/campaigns", "/admin/collective", "/admin/bookings", "/admin/costs", "/admin/uploads");
+    return starts("/admin/products", "/admin/campaigns", "/admin/collective", "/admin/bookings", "/admin/costs", "/admin/uploads")
+      || starts("/admin/credit/shipments")
+      || (method === "GET" && path === "/admin/credit");
+  }
+  if (role === "credit_controller") {
+    return starts("/admin/credit", "/admin/farmers", "/admin/bookings");
+  }
+  if (role === "farm_relationship") {
+    return starts("/admin/farmers") || (method === "GET" && starts("/admin/credit"));
   }
   if (role === "regulatory") {
     return starts("/admin/products", "/admin/campaigns", "/admin/knowledge") && (method === "GET" || method === "PATCH" || method === "POST");

@@ -244,7 +244,7 @@ const Register = () => {
             </label>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" checked={form.acceptedTerms} onChange={(e) => update("acceptedTerms", e.target.checked)} />
-              I accept the <Link to="/farm-club/terms" className="text-secondary underline">terms</Link> and <Link to="/farm-club/privacy" className="text-secondary underline">privacy notice</Link>.
+              I accept the <Link to="/farm-club/terms" className="text-secondary underline">terms</Link> and <Link to="/farm-club/privacy" className="text-secondary underline">privacy notice</Link>. Registration does not approve credit.
             </label>
 
             <div className="flex flex-wrap gap-3">

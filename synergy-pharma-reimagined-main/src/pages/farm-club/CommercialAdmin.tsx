@@ -71,7 +71,7 @@ const CommercialAdmin = () => {
     <div className="space-y-8">
       <div>
         <h2 className="font-display text-2xl mb-2">Commercial operations</h2>
-        <p className="text-sm text-muted-foreground">Publish products and campaigns only after regulatory approval. Submitted bookings and advances stay unconfirmed until finance verification.</p>
+        <p className="text-sm text-muted-foreground">Publish products and campaigns only after regulatory approval. Submitted bookings and advances stay unconfirmed until finance verification. Only farmer prices appear on the public catalogue. Trader and distributor prices stay internal for promotional discussion and net-savings checks.</p>
       </div>
       {loading && <p className="text-sm text-muted-foreground">Loading commercial records...</p>}
       {error && <p className="text-sm text-destructive">{error}</p>}
@@ -90,6 +90,9 @@ const CommercialAdmin = () => {
             description: data.get("description"),
             category: data.get("category"),
             unitPricePkr: data.get("unitPricePkr"),
+            pricePackSize: data.get("pricePackSize"),
+            traderPricePkr: data.get("traderPricePkr"),
+            distributorPricePkr: data.get("distributorPricePkr"),
             regulatoryStatus: "pending",
             availability: "unavailable",
           }), "Product saved as pending regulatory review.");
@@ -111,7 +114,10 @@ const CommercialAdmin = () => {
             <option value="veterinary-medicines">Veterinary Medicines</option>
           </select>
         </div>
-        <div><Label>Unit price PKR (optional)</Label><Input name="unitPricePkr" type="number" min={0} /></div>
+        <div><Label>Farmer price PKR (public)</Label><Input name="unitPricePkr" type="number" min={0} /></div>
+        <div><Label>Price packing</Label><Input name="pricePackSize" placeholder="5 Ltr" /></div>
+        <div><Label>Trader price PKR (internal)</Label><Input name="traderPricePkr" type="number" min={0} /></div>
+        <div><Label>Distributor price PKR (internal)</Label><Input name="distributorPricePkr" type="number" min={0} /></div>
         <div className="md:col-span-2"><Label>Description</Label><Textarea name="description" required /></div>
         <Button type="submit" className="md:col-span-2 w-fit">Save product</Button>
       </form>
@@ -124,7 +130,7 @@ const CommercialAdmin = () => {
             {products.map((product) => (
               <>
               <tr key={product.id} className="border-b align-top">
-                <td className="p-3">{product.name}<div className="text-muted-foreground">{product.packSize}{product.category ? ` · ${product.category}` : ""}</div><div className="text-muted-foreground">{product.manufacturerName} · {product.countryOfOrigin}</div></td>
+                <td className="p-3">{product.name}<div className="text-muted-foreground">{product.packSize}{product.category ? ` · ${product.category}` : ""}</div><div className="text-muted-foreground">{product.manufacturerName} · {product.countryOfOrigin}</div>{product.unitPricePkr != null && <div className="text-muted-foreground">Farmer {formatPkr(product.unitPricePkr)}{product.pricePackSize ? ` / ${product.pricePackSize}` : ""}</div>}{(product.traderPricePkr != null || product.distributorPricePkr != null) && <div className="text-muted-foreground">Internal trader {product.traderPricePkr != null ? formatPkr(product.traderPricePkr) : "—"} · distributor {product.distributorPricePkr != null ? formatPkr(product.distributorPricePkr) : "—"}</div>}</td>
                 <td className="p-3">{product.regulatoryStatus} · {product.availability}</td>
                 <td className="p-3 space-x-2">
                   <Button size="sm" variant="outline" onClick={() => setEditingProductId(editingProductId === product.id ? "" : product.id)}>{editingProductId === product.id ? "Close edit" : "Edit"}</Button>
@@ -165,6 +171,9 @@ const CommercialAdmin = () => {
                           description: data.get("description"),
                           category: data.get("category"),
                           unitPricePkr: data.get("unitPricePkr") === "" ? null : data.get("unitPricePkr"),
+                          pricePackSize: data.get("pricePackSize"),
+                          traderPricePkr: data.get("traderPricePkr") === "" ? null : data.get("traderPricePkr"),
+                          distributorPricePkr: data.get("distributorPricePkr") === "" ? null : data.get("distributorPricePkr"),
                           regulatoryStatus: data.get("regulatoryStatus"),
                           availability: data.get("availability"),
                         }), "Product updated.").then((saved) => {
@@ -187,7 +196,10 @@ const CommercialAdmin = () => {
                           <option value="veterinary-medicines">Veterinary Medicines</option>
                         </select>
                       </div>
-                      <div><Label>Unit price PKR</Label><Input name="unitPricePkr" type="number" min={0} defaultValue={product.unitPricePkr ?? ""} /></div>
+                      <div><Label>Farmer price PKR (public)</Label><Input name="unitPricePkr" type="number" min={0} defaultValue={product.unitPricePkr ?? ""} /></div>
+                      <div><Label>Price packing</Label><Input name="pricePackSize" defaultValue={product.pricePackSize ?? ""} /></div>
+                      <div><Label>Trader price PKR (internal)</Label><Input name="traderPricePkr" type="number" min={0} defaultValue={product.traderPricePkr ?? ""} /></div>
+                      <div><Label>Distributor price PKR (internal)</Label><Input name="distributorPricePkr" type="number" min={0} defaultValue={product.distributorPricePkr ?? ""} /></div>
                       <div>
                         <Label>Regulatory status</Label>
                         <select name="regulatoryStatus" defaultValue={product.regulatoryStatus} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">

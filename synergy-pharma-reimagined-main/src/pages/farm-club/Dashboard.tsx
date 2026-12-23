@@ -16,6 +16,14 @@ const Dashboard = () => {
   const [commercial, setCommercial] = useState<CommercialAccount | null>(null);
   const [retention, setRetention] = useState<RetentionAccount | null>(null);
   const [scale, setScale] = useState<ScaleAccount | null>(null);
+  const [credit, setCredit] = useState<{
+    account: { status: string; category: string; creditLimitPkr: number; availableCreditPkr: number; outstandingPkr: number; paymentDays: number | null; creditStartBasis: string | null };
+    invoices: Array<{ id: string; invoiceNumber: string; productName: string; amountPkr: number; outstandingPkr: number; dueOn: string; status: string }>;
+    payments: Array<{ id: string; amountPkr: number; paidOn: string; reference?: string | null }>;
+    notice: string;
+  } | null>(null);
+  const [flockDetails, setFlockDetails] = useState("");
+  const [extensionInvoiceId, setExtensionInvoiceId] = useState("");
   const [ticketKind, setTicketKind] = useState("technical");
   const [ticketSubject, setTicketSubject] = useState("");
   const [ticketBody, setTicketBody] = useState("");
@@ -31,11 +39,12 @@ const Dashboard = () => {
   const [paymentRefs, setPaymentRefs] = useState<Record<string, string>>({});
 
   const loadCommercial = async () => {
-    const [commercialResult, settingsResult, retentionResult, scaleResult] = await Promise.all([farmClubApi.commercial(), farmClubApi.publicSettings(), farmClubApi.retention(), farmClubApi.scale()]);
+    const [commercialResult, settingsResult, retentionResult, scaleResult, creditResult] = await Promise.all([farmClubApi.commercial(), farmClubApi.publicSettings(), farmClubApi.retention(), farmClubApi.scale(), farmClubApi.credit()]);
     if (commercialResult.ok) setCommercial(commercialResult.data as CommercialAccount);
     if (settingsResult.ok) setBank(settingsResult.data.bankInstructions);
     if (retentionResult.ok) setRetention(retentionResult.data as RetentionAccount);
     if (scaleResult.ok) setScale(scaleResult.data as ScaleAccount);
+    if (creditResult.ok) setCredit(creditResult.data as typeof credit);
   };
 
   useEffect(() => {
@@ -360,6 +369,74 @@ const Dashboard = () => {
                 >
                   Request deletion of personal details
                 </Button>
+              </div>
+              <div className="bg-card border border-border rounded-xl p-5 shadow-card space-y-3">
+                <h2 className="font-display text-xl">Credit account</h2>
+                <p className="text-sm text-muted-foreground">{credit?.notice || "Membership does not approve credit. A flock result does not cancel an invoice."}</p>
+                {credit && (
+                  <>
+                    <p className="text-sm">Status: {credit.account.status.replace(/_/g, " ")}</p>
+                    <p className="text-sm">Category: {credit.account.category.replace(/_/g, " ")}</p>
+                    <p className="text-sm">Approved limit: {formatPkr(credit.account.creditLimitPkr)}</p>
+                    <p className="text-sm">Available credit: {formatPkr(credit.account.availableCreditPkr)}</p>
+                    <p className="text-sm">Outstanding: {formatPkr(credit.account.outstandingPkr)}</p>
+                    <p className="text-sm">Payment days: {credit.account.paymentDays ?? "Not approved"}</p>
+                    <p className="text-sm">Credit start: {credit.account.creditStartBasis ? credit.account.creditStartBasis.replace(/_/g, " ") : "Not approved"}</p>
+                    {credit.invoices.length === 0 && <p className="text-sm text-muted-foreground">No credit invoices are recorded on this account.</p>}
+                    {credit.invoices.map((invoice) => (
+                      <p key={invoice.id} className="text-sm">{invoice.invoiceNumber} · {invoice.productName} · outstanding {formatPkr(invoice.outstandingPkr)} · due {invoice.dueOn} · {invoice.status}</p>
+                    ))}
+                    {credit.payments.map((payment) => (
+                      <p key={payment.id} className="text-sm">Payment {formatPkr(payment.amountPkr)} on {payment.paidOn}{payment.reference ? ` · ${payment.reference}` : ""}</p>
+                    ))}
+                    <form
+                      className="space-y-2"
+                      onSubmit={async (event) => {
+                        event.preventDefault();
+                        setError("");
+                        const result = await farmClubApi.reportFlockLoss({ details: flockDetails, invoiceId: extensionInvoiceId });
+                        if (!result.ok) {
+                          setError(result.error);
+                          return;
+                        }
+                        setFlockDetails("");
+                        setNotice(result.data.notice);
+                        await loadCommercial();
+                      }}
+                    >
+                      <Label htmlFor="credit-invoice">Invoice for a flock-loss or extension request</Label>
+                      <select id="credit-invoice" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={extensionInvoiceId} onChange={(e) => setExtensionInvoiceId(e.target.value)}>
+                        <option value="">No specific invoice</option>
+                        {credit.invoices.map((invoice) => (
+                          <option key={invoice.id} value={invoice.id}>{invoice.invoiceNumber}</option>
+                        ))}
+                      </select>
+                      <Label htmlFor="flock-details">Flock loss or payment-extension request</Label>
+                      <Input id="flock-details" value={flockDetails} onChange={(e) => setFlockDetails(e.target.value)} required />
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="submit" size="sm">Report flock loss</Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={async () => {
+                            setError("");
+                            const result = await farmClubApi.requestCreditExtension({ details: flockDetails, invoiceId: extensionInvoiceId });
+                            if (!result.ok) {
+                              setError(result.error);
+                              return;
+                            }
+                            setFlockDetails("");
+                            setNotice(result.data.notice);
+                            await loadCommercial();
+                          }}
+                        >
+                          Request extension
+                        </Button>
+                      </div>
+                    </form>
+                  </>
+                )}
               </div>
               <Link to="/farm-club/membership" className="text-sm text-secondary font-semibold">View membership benefits</Link>
             </>

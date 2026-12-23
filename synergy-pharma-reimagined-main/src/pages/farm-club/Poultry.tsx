@@ -30,7 +30,7 @@ const Poultry = () => (
             <li>Commercial poultry businesses</li>
           </ul>
           <p className="text-sm text-muted-foreground mb-6">
-            Registration captures flock type, bird numbers, cycle pattern and integration status so Synergy can plan supply conversations around your production system.
+            Registration captures flock type, bird numbers, cycle pattern and integration status so Synergy can plan supply conversations around your production system. Membership does not approve 60-day credit. Approved poultry credit, where offered, uses a written limit and a repayment date counted from product delivery. A flock result does not cancel an invoice.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild className="bg-accent text-accent-foreground hover:bg-gold-light font-semibold">

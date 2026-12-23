@@ -76,6 +76,9 @@ export type FarmProduct = {
   regulatoryStatus: string;
   availability: string;
   unitPricePkr: number | null;
+  pricePackSize?: string | null;
+  distributorPricePkr?: number | null;
+  traderPricePkr?: number | null;
 };
 
 export type ImportCampaign = {

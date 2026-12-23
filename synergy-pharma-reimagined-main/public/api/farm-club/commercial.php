@@ -13,6 +13,56 @@ function commercial_money($value): int {
   return (int)round((float)$value);
 }
 
+function commercial_optional_money($value): ?int {
+  if ($value === null || $value === "") return null;
+  return commercial_money($value);
+}
+
+function official_price_list_2026_12_15(): array {
+  return [
+    "Nutricet Liver" => ["pack" => "5 Ltr", "distributor" => 20700, "trader" => 24500, "farmer" => 26000],
+    "Nutricet Livit" => ["pack" => "5 Ltr", "distributor" => 18625, "trader" => 22350, "farmer" => 23500],
+    "Nutricet AD3EK" => ["pack" => "5 Ltr", "distributor" => 19500, "trader" => 23400, "farmer" => 24500],
+    "Nutricet Selen" => ["pack" => "5 Ltr", "distributor" => 34000, "trader" => 40000, "farmer" => 42000],
+    "Nutricet Tox" => ["pack" => "5 Ltr", "distributor" => 19000, "trader" => 23000, "farmer" => 23750],
+    "Nutricet Ligo" => ["pack" => "5 Ltr", "distributor" => 16250, "trader" => 19500, "farmer" => 20500],
+    "Nutricet Hydrat" => ["pack" => "5 Ltr", "distributor" => 16375, "trader" => 19700, "farmer" => 20500],
+    "AquaCEET PP + Dosatron" => ["pack" => "5 Ltr", "distributor" => 14750, "trader" => 17500, "farmer" => 18500],
+    "Elenco Tox" => ["pack" => "25 KG", "distributor" => null, "trader" => null, "farmer" => null, "availability" => "unavailable"],
+    "DigeMax EE" => ["pack" => "10 Ltr", "distributor" => 120000, "trader" => 144000, "farmer" => 150000],
+    "Eucalypsol" => ["pack" => "10 Ltr", "distributor" => 120000, "trader" => 144000, "farmer" => 150000],
+    "Maji-TM 40" => ["pack" => "1 KG", "distributor" => 14000, "trader" => 16700, "farmer" => 17500],
+    "Teno Flox 50 Liquid" => ["pack" => "1 Ltr", "distributor" => 4250, "trader" => 4950, "farmer" => 5300],
+    "Mag Flush Powder" => ["pack" => "1 KG", "distributor" => 1600, "trader" => 1900, "farmer" => 2000],
+    "Teflor 23 Liquid" => ["pack" => "1 Ltr", "distributor" => 5100, "trader" => 6100, "farmer" => 6400],
+    "Menthromag-B" => ["pack" => "1 Ltr", "distributor" => 2350, "trader" => 2800, "farmer" => 3000],
+    "Agri'Germ 1510" => ["pack" => "5 Ltr", "distributor" => 16000, "trader" => 19200, "farmer" => 20000],
+    "Abreuval Tablet" => ["pack" => "1 Tablet", "distributor" => 550, "trader" => 700, "farmer" => 800],
+  ];
+}
+
+function apply_official_price_list(PDO $db): void {
+  $stmt = $db->prepare("SELECT value FROM settings WHERE key = ?");
+  $stmt->execute(["price_list_effective_2026_12_15"]);
+  if ($stmt->fetchColumn()) return;
+  $find = $db->prepare("SELECT id FROM products WHERE name = ?");
+  $update = $db->prepare("UPDATE products SET unit_price_pkr = ?, distributor_price_pkr = ?, trader_price_pkr = ?, price_pack_size = ?, availability = COALESCE(?, availability) WHERE id = ?");
+  foreach (official_price_list_2026_12_15() as $name => $row) {
+    $find->execute([$name]);
+    $id = $find->fetchColumn();
+    if (!$id) continue;
+    $update->execute([
+      $row["farmer"],
+      $row["distributor"],
+      $row["trader"],
+      $row["pack"],
+      $row["availability"] ?? null,
+      $id,
+    ]);
+  }
+  $db->prepare("INSERT INTO settings (key, value) VALUES (?, ?)")->execute(["price_list_effective_2026_12_15", "applied"]);
+}
+
 function seed_classified_products(PDO $db): void {
   $path = __DIR__ . "/../../products/catalogue.json";
   if (!is_file($path)) return;
@@ -71,6 +121,9 @@ function ensure_commercial_schema(PDO $db): void {
       regulatory_status TEXT NOT NULL,
       availability TEXT NOT NULL,
       unit_price_pkr INTEGER,
+      distributor_price_pkr INTEGER,
+      trader_price_pkr INTEGER,
+      price_pack_size TEXT,
       created_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS import_campaigns (
@@ -175,7 +228,19 @@ function ensure_commercial_schema(PDO $db): void {
   } catch (Throwable $e) {
     // Column already exists.
   }
+  foreach ([
+    "ALTER TABLE products ADD COLUMN distributor_price_pkr INTEGER",
+    "ALTER TABLE products ADD COLUMN trader_price_pkr INTEGER",
+    "ALTER TABLE products ADD COLUMN price_pack_size TEXT",
+  ] as $sql) {
+    try {
+      $db->exec($sql);
+    } catch (Throwable $e) {
+      // Column already exists.
+    }
+  }
   seed_classified_products($db);
+  apply_official_price_list($db);
   $tierCount = (int)$db->query("SELECT COUNT(*) FROM advance_tiers")->fetchColumn();
   if ($tierCount === 0) {
     $insert = $db->prepare("INSERT INTO advance_tiers (min_balance_pkr, promo_credit_pkr) VALUES (?, ?)");
@@ -213,7 +278,16 @@ function commercial_product(?array $row): ?array {
     "regulatoryStatus" => $row["regulatory_status"],
     "availability" => $row["availability"],
     "unitPricePkr" => $row["unit_price_pkr"] === null ? null : (int)$row["unit_price_pkr"],
+    "pricePackSize" => $row["price_pack_size"] ?? null,
   ];
+}
+
+function commercial_admin_product(?array $row): ?array {
+  $product = commercial_product($row);
+  if (!$product || !$row) return $product;
+  $product["distributorPricePkr"] = ($row["distributor_price_pkr"] ?? null) === null ? null : (int)$row["distributor_price_pkr"];
+  $product["traderPricePkr"] = ($row["trader_price_pkr"] ?? null) === null ? null : (int)$row["trader_price_pkr"];
+  return $product;
 }
 
 function commercial_reserved_qty(PDO $db, string $campaignId): int {
@@ -398,6 +472,8 @@ function handle_commercial_request(PDO $db, string $method, string $path, ?array
     if (!commercial_can_book($farmer, (bool)$campaign["member_first"])) {
       json_out(403, ["error" => !empty($campaign["member_first"]) ? "This campaign is reserved for verified, active Farm Club members." : "Synergy must verify your farm before a reservation can be submitted."]);
     }
+    $creditBlock = function_exists("credit_booking_block") ? credit_booking_block($db, $session["farmer_id"]) : null;
+    if ($creditBlock) json_out(409, ["error" => $creditBlock]);
     if ($campaign["status"] !== "open") json_out(409, ["error" => "This campaign is not open for booking."]);
     if (!empty($campaign["booking_deadline"]) && strtotime($campaign["booking_deadline"]) < time()) {
       json_out(409, ["error" => "The booking deadline has passed."]);
@@ -514,7 +590,7 @@ function handle_commercial_request(PDO $db, string $method, string $path, ?array
   if (!$adminSession || ($adminSession["role"] ?? "") !== "admin") json_out(401, ["error" => "Administrator sign-in required."]);
 
   if ($method === "GET" && $path === "/admin/products") {
-    json_out(200, ["products" => array_map("commercial_product", $db->query("SELECT * FROM products ORDER BY created_at DESC")->fetchAll(PDO::FETCH_ASSOC))]);
+    json_out(200, ["products" => array_map("commercial_admin_product", $db->query("SELECT * FROM products ORDER BY created_at DESC")->fetchAll(PDO::FETCH_ASSOC))]);
   }
 
   if ($method === "POST" && $path === "/admin/products") {
@@ -525,7 +601,7 @@ function handle_commercial_request(PDO $db, string $method, string $path, ?array
     $status = in_array($body["regulatoryStatus"] ?? "", ["pending", "approved", "rejected"], true) ? $body["regulatoryStatus"] : "pending";
     $categories = ["nutritional-supplements", "biosecurity", "feed-additives", "phytobiotics", "veterinary-medicines"];
     $category = in_array($body["category"] ?? "", $categories, true) ? $body["category"] : null;
-    $db->prepare("INSERT INTO products (id, name, manufacturer_name, country_of_origin, pack_size, description, image_path, category, regulatory_status, availability, unit_price_pkr, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    $db->prepare("INSERT INTO products (id, name, manufacturer_name, country_of_origin, pack_size, description, image_path, category, regulatory_status, availability, unit_price_pkr, distributor_price_pkr, trader_price_pkr, price_pack_size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
       ->execute([
         $productId,
         $name,
@@ -537,13 +613,16 @@ function handle_commercial_request(PDO $db, string $method, string $path, ?array
         $category,
         $status,
         (($body["availability"] ?? "") === "available") ? "available" : "unavailable",
-        (!isset($body["unitPricePkr"]) || $body["unitPricePkr"] === "") ? null : commercial_money($body["unitPricePkr"]),
+        commercial_optional_money($body["unitPricePkr"] ?? null),
+        commercial_optional_money($body["distributorPricePkr"] ?? null),
+        commercial_optional_money($body["traderPricePkr"] ?? null),
+        trim((string)($body["pricePackSize"] ?? "")) ?: null,
         commercial_now(),
       ]);
     commercial_audit($db, "admin", "product_created", "product", $productId, $name);
     $saved = $db->prepare("SELECT * FROM products WHERE id = ?");
     $saved->execute([$productId]);
-    json_out(201, ["product" => commercial_product($saved->fetch(PDO::FETCH_ASSOC))]);
+    json_out(201, ["product" => commercial_admin_product($saved->fetch(PDO::FETCH_ASSOC))]);
   }
 
   if ($method === "PATCH" && preg_match('#^/admin/products/([a-z0-9]+)$#', $path, $m)) {
@@ -555,7 +634,7 @@ function handle_commercial_request(PDO $db, string $method, string $path, ?array
     $categories = ["nutritional-supplements", "biosecurity", "feed-additives", "phytobiotics", "veterinary-medicines"];
     $category = $product["category"] ?? null;
     if (isset($body["category"]) && in_array($body["category"], $categories, true)) $category = $body["category"];
-    $db->prepare("UPDATE products SET name = ?, manufacturer_name = ?, country_of_origin = ?, pack_size = ?, description = ?, image_path = ?, category = ?, regulatory_status = ?, availability = ?, unit_price_pkr = ? WHERE id = ?")
+    $db->prepare("UPDATE products SET name = ?, manufacturer_name = ?, country_of_origin = ?, pack_size = ?, description = ?, image_path = ?, category = ?, regulatory_status = ?, availability = ?, unit_price_pkr = ?, distributor_price_pkr = ?, trader_price_pkr = ?, price_pack_size = ? WHERE id = ?")
       ->execute([
         $body["name"] ?? $product["name"],
         $body["manufacturerName"] ?? $product["manufacturer_name"],
@@ -566,12 +645,15 @@ function handle_commercial_request(PDO $db, string $method, string $path, ?array
         $category,
         $body["regulatoryStatus"] ?? $product["regulatory_status"],
         $body["availability"] ?? $product["availability"],
-        !array_key_exists("unitPricePkr", $body) ? $product["unit_price_pkr"] : (($body["unitPricePkr"] === "" || $body["unitPricePkr"] === null) ? null : commercial_money($body["unitPricePkr"])),
+        !array_key_exists("unitPricePkr", $body) ? $product["unit_price_pkr"] : commercial_optional_money($body["unitPricePkr"]),
+        !array_key_exists("distributorPricePkr", $body) ? ($product["distributor_price_pkr"] ?? null) : commercial_optional_money($body["distributorPricePkr"]),
+        !array_key_exists("traderPricePkr", $body) ? ($product["trader_price_pkr"] ?? null) : commercial_optional_money($body["traderPricePkr"]),
+        !array_key_exists("pricePackSize", $body) ? ($product["price_pack_size"] ?? null) : (trim((string)$body["pricePackSize"]) ?: null),
         $product["id"],
       ]);
     commercial_audit($db, "admin", "product_updated", "product", $product["id"], $body["regulatoryStatus"] ?? $product["regulatory_status"]);
     $stmt->execute([$product["id"]]);
-    json_out(200, ["product" => commercial_product($stmt->fetch(PDO::FETCH_ASSOC))]);
+    json_out(200, ["product" => commercial_admin_product($stmt->fetch(PDO::FETCH_ASSOC))]);
   }
 
   if ($method === "GET" && $path === "/admin/campaigns") {

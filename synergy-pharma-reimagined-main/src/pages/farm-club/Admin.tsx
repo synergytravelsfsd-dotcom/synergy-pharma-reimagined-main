@@ -12,6 +12,7 @@ import CommercialAdmin from "./CommercialAdmin";
 import RetentionAdmin from "./RetentionAdmin";
 import ScaleAdmin from "./ScaleAdmin";
 import ContentAdmin from "./ContentAdmin";
+import CreditAdmin from "./CreditAdmin";
 
 const Admin = () => {
   const [username, setUsername] = useState("");
@@ -286,6 +287,7 @@ const Admin = () => {
               <RetentionAdmin />
               <ScaleAdmin />
               <ContentAdmin />
+              <CreditAdmin />
             </>
           )}
         </div>

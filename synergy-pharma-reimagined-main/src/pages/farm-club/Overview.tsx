@@ -33,6 +33,7 @@ const faqs = [
   { q: "Does submitting a booking confirm an order?", a: "No. A reservation is confirmed only after finance verifies payment and Synergy confirms the allocation." },
   { q: "Are membership prices final?", a: "Published prices are proposed commercial terms and can be updated by Synergy. Paid memberships are not activated until payment is confirmed." },
   { q: "Will Farm Club show live stock numbers?", a: "Availability, campaign dates and remaining allocation appear only when Synergy publishes verified figures." },
+  { q: "Does membership approve farm credit?", a: "No. Registration and membership do not approve credit. Any deferred payment facility is assessed separately, with a written limit and a stated repayment date." },
 ];
 
 const Overview = () => {
@@ -64,7 +65,7 @@ const Overview = () => {
           <h1 className="font-display text-4xl md:text-5xl text-primary-foreground leading-tight mb-4">Welcome to Synergy Farm Club</h1>
           <p className="text-xl text-primary-foreground/85 mb-3">A smarter way to manage your farm’s animal-health procurement.</p>
           <p className="text-primary-foreground/70 leading-relaxed mb-8">
-            Join Pakistan’s growing farmer purchasing network and access preferential membership benefits, advance booking of imported products, collective buying opportunities and professional technical support.
+            Join Pakistan’s growing farmer purchasing network and access preferential membership benefits, advance booking of imported products, collective buying opportunities and professional technical support. Membership does not automatically approve credit.
           </p>
           <p className="text-sm text-teal-light font-semibold mb-8">Your Farm. Your Benefits. Your Procurement Partner.</p>
           <div className="flex flex-wrap gap-3">

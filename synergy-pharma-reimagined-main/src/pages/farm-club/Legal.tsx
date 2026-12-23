@@ -24,6 +24,15 @@ export const Terms = () => (
         <p>Promotional credits and loyalty rewards are separate from cash advances and may be used only according to published redemption rules.</p>
         <p>Cancellation, refund and delivery terms will be stated on each campaign. Refunds and financial adjustments require authorised approval.</p>
         <p>Veterinary products must be used according to label directions and applicable professional advice. Farm Club content is not a substitute for veterinary diagnosis.</p>
+        <p>Membership does not approve credit. Credit facilities are available only to farms approved by Synergy Pharma after verification, purchasing assessment and payment-history review.</p>
+        <p>Each approved customer receives a written credit limit. For approved poultry customers, the standard credit period may be up to 60 days from product delivery. The delivery date must be stated at the time of supply.</p>
+        <p>The customer agrees to settle invoices by the stated due date. Farm performance and flock profitability may be considered when reviewing future credit. They do not automatically cancel or suspend an existing payment obligation.</p>
+        <p>Where a customer experiences a documented exceptional flock loss, the customer may submit a written request for a payment extension or restructuring. Any concession requires verification and written approval by authorised Synergy Pharma management.</p>
+        <p>Synergy Pharma may suspend further credit supplies where the customer exceeds the approved limit, has overdue invoices, provides materially inaccurate information or breaches agreed credit terms.</p>
+        <p>New unsecured supply may also be withheld where the account has an outstanding balance and no collection has been received for 60 days, until the account is brought current or Synergy approves a written exception.</p>
+        <p>Payments are applied to the oldest due invoice first. A reduction in the recorded balance is treated as collected only when a matching receipt is recorded.</p>
+        <p>Import supply is separate from poultry delivery credit. Overseas supplier credit runs from the Bill of Lading date. An overdue import obligation may delay a further import order.</p>
+        <p>These credit terms are a commercial draft for review by Pakistani legal counsel before adoption. They are governed by the laws of Pakistan, subject to final legal review.</p>
       </div>
     </section>
   </div>
