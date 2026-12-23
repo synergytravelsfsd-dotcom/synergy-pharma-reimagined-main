@@ -35,7 +35,7 @@ These figures are from the Vyapar reports and the confirmed import balance. They
 | Payables | Rs 9,539,319 | 23 December 2026 |
 | December net sales | Rs 3,321,750 | 1–22 December 2026 |
 | December collections | Rs 3,209,650 | 1–23 December 2026 |
-| Import unpaid | EUR 9,434 = Rs 2,924,540 at Rs 310 | Due 10 December 2026, still unpaid on 23 December |
+| Import unpaid | Ceetal F3941 balance EUR 9,851 = Rs 3,053,810; AHC EUR 7,542 = Rs 2,338,020; total Rs 5,391,830 at Rs 310 | Ceetal due 25 November 2026 and still unpaid on 23 December; AHC due 27 February 2027 |
 | Original local facility | Rs 13,000,000 | Confirmed original facility, not outstanding |
 
 On 23 December, receivables equal about 187 days of the December daily sales rate. A 60-day book at that rate would be far smaller. Mian Wasif Rs 3,723,176, Mian Shahid Nanha Rs 3,008,016, and Shahid Rasool Rs 1,193,600 were unchanged and uncollected in December.
@@ -84,9 +84,9 @@ Cash sale remains available where stock and price are confirmed.
 ## 6. Import and supplier payments
 
 1. Every import shipment records supplier, value, currency, Bill of Lading date, due date, amount paid, and conversion rate.
-2. Import due date is Bill of Lading date plus 120 days.
+2. Import due date is Bill of Lading date plus 120 days, except AHC invoice 20260044, which is recorded at 90 days from BL 29 November 2026 as instructed for that shipment.
 3. An overdue import balance is paid before any new import order is placed.
-4. The current overdue import is EUR 9,434, Rs 2,924,540 at the confirmed rate of Rs 310. It stays on the payment list until the ledger shows it paid.
+4. The current overdue import is Ceetal F3941 balance EUR 9,851, Rs 3,053,810 at the confirmed rate of Rs 310, due 25 November 2026. AHC EUR 7,542, Rs 2,338,020, is unpaid and due 27 February 2027. Both stay on the payment list until the ledger shows them paid.
 5. Local manufacturer payments follow the ledger outstanding. Inshal and Majestic balances are taken from the party ledger.
 6. A new local purchase is allowed only after cash, local payables, and any overdue import have been checked.
 7. The Rs 13,000,000 facility is used only as the original facility reference. Unused headroom is calculated only after the two facility manufacturers are named on the ledgers.
@@ -106,7 +106,7 @@ Cash sale remains available where stock and price are confirmed.
 
 1. Cash in hand is not treated as free working capital.
 2. Before a new credit sale or a new purchase, finance checks cash against local payables and any overdue import.
-3. On 23 December, cash after local payables and the unpaid import was Rs 3,418,360. That remainder is the working figure until the next reconciled cash report.
+3. On 23 December, cash after local payables and the recorded unpaid imports was Rs 951,070. That remainder is the working figure until the next reconciled cash report.
 4. A cash-book gap is investigated before the next payment run. The Rs 297,850 difference between 30 November closing cash and 1 December opening cash is still open.
 5. Euro payments are entered in the cash book on the payment date, with the rate used.
 

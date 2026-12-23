@@ -30,7 +30,7 @@ export const CREDIT_COLLECTIONS_POLICY = [
   "Rs 13 million is the original local facility, not the current manufacturer outstanding.",
   "New unsecured supply is blocked if the account is overdue, suspended, over limit, or has an outstanding balance with no collection in the last 60 days.",
   "Cash received is applied to the oldest due invoice first. A balance drop without a matching receipt is investigated before it is treated as collected.",
-  "An overdue import balance is paid before any new import order. The current unpaid import is EUR 9,434, Rs 2,924,540 at Rs 310, due 10 December 2026.",
+  "An overdue import balance is paid before any new import order. Recorded unpaid imports at Rs 310 are Ceetal F3941 balance EUR 9,851, Rs 3,053,810, due 25 November 2026, and AHC EUR 7,542, Rs 2,338,020, due 27 February 2027.",
   "Free-of-charge goods need written approval, and the cost stays on the books. A credit note is posted only after returned stock is received.",
   "No safe farmer-credit ceiling is set until receivable aging is available. A flock loss does not cancel an invoice.",
 ] as const;

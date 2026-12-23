@@ -79,6 +79,8 @@ describe("Farm Club credit rules", () => {
   it("keeps opening Vyapar balances separate from Farm Club credit approval", () => {
     expect(membershipApprovesCredit()).toBe(false);
     expect(CREDIT_COLLECTIONS_POLICY[0]).toMatch(/Vyapar balances are reconciled before any new Farm Club limit/);
+    expect(CREDIT_COLLECTIONS_POLICY.join(" ")).toMatch(/Ceetal F3941 balance EUR 9,851/);
+    expect(CREDIT_COLLECTIONS_POLICY.join(" ")).not.toMatch(/EUR 9,434/);
   });
 
   it("measures working-capital exposure without treating supplier credit as income", () => {
