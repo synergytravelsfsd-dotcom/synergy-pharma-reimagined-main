@@ -133,10 +133,37 @@ function ensure_credit_schema(PDO $db): void {
       clearance_status TEXT NOT NULL,
       landed_cost_pkr INTEGER,
       stock_received INTEGER,
+      paid_value REAL,
+      paid_pkr INTEGER,
       status TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS books_party_balances (
+      id TEXT PRIMARY KEY,
+      as_of TEXT NOT NULL,
+      party_name TEXT NOT NULL,
+      phone TEXT,
+      receivable_pkr INTEGER NOT NULL,
+      payable_pkr INTEGER NOT NULL,
+      source TEXT NOT NULL,
+      notes TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS books_party_entries (
+      id TEXT PRIMARY KEY,
+      party_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      amount_pkr INTEGER NOT NULL,
+      entry_on TEXT NOT NULL,
+      reference TEXT,
+      notes TEXT,
+      recorded_by TEXT,
+      created_at TEXT NOT NULL
+    );
   ");
+  $shipmentColumns = array_column($db->query("PRAGMA table_info(import_shipments)")->fetchAll(PDO::FETCH_ASSOC), "name");
+  if (!in_array("paid_value", $shipmentColumns, true)) $db->exec("ALTER TABLE import_shipments ADD COLUMN paid_value REAL");
+  if (!in_array("paid_pkr", $shipmentColumns, true)) $db->exec("ALTER TABLE import_shipments ADD COLUMN paid_pkr INTEGER");
   $defaults = [
     "credit_default_poultry_days" => "60",
     "credit_default_import_days" => "120",
@@ -296,10 +323,13 @@ function credit_booking_block(PDO $db, string $farmerId): ?string {
 }
 
 function credit_overdue_import_block(PDO $db): ?string {
-  $stmt = $db->prepare("SELECT id FROM import_shipments WHERE due_on < ? AND status NOT IN ('paid', 'closed', 'settled')");
+  $stmt = $db->prepare("SELECT * FROM import_shipments WHERE due_on < ? AND status NOT IN ('paid', 'closed', 'settled')");
   $stmt->execute([credit_today()]);
-  if ($stmt->fetchColumn()) {
-    return "An import balance is overdue. A new import order stays blocked until the overdue import is paid or management approves an exception.";
+  foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $shipment) {
+    $mapped = credit_shipment_row($db, $shipment);
+    if ($mapped["remainingLiabilityPkr"] === null || $mapped["remainingLiabilityPkr"] > 0) {
+      return "An import balance is overdue. A new import order stays blocked until the overdue import is paid or management approves an exception.";
+    }
   }
   return null;
 }
@@ -348,6 +378,8 @@ function credit_shipment_row(PDO $db, array $row): array {
     $cost += (int)($mapped["costPkr"] ?? 0);
   }
   $landed = $row["landed_cost_pkr"] === null ? null : (int)$row["landed_cost_pkr"];
+  $paidPkr = isset($row["paid_pkr"]) && $row["paid_pkr"] !== null ? (int)$row["paid_pkr"] : 0;
+  $remaining = $landed === null ? null : max(0, $landed - $paidPkr);
   return [
     "id" => $row["id"],
     "supplierName" => $row["supplier_name"],
@@ -356,6 +388,8 @@ function credit_shipment_row(PDO $db, array $row): array {
     "productDetails" => $row["product_details"],
     "currency" => $row["currency"],
     "invoiceValue" => (float)$row["invoice_value"],
+    "paidValue" => isset($row["paid_value"]) && $row["paid_value"] !== null ? (float)$row["paid_value"] : 0,
+    "paidPkr" => $paidPkr,
     "blDate" => $row["bl_date"],
     "creditDays" => (int)$row["credit_days"],
     "dueOn" => $row["due_on"],
@@ -367,11 +401,55 @@ function credit_shipment_row(PDO $db, array $row): array {
     "status" => $row["status"],
     "salesPkr" => $sales,
     "collectedPkr" => $collected,
-    "remainingLiabilityPkr" => $landed,
+    "remainingLiabilityPkr" => $remaining,
     "grossMarginPkr" => $landed === null ? null : $sales - $landed,
-    "collectionGapPkr" => $landed === null ? null : max(0, $landed - $collected),
+    "collectionGapPkr" => $remaining === null ? null : max(0, $remaining - $collected),
     "daysToSupplierDue" => (int)floor((strtotime($row["due_on"] . " UTC") - strtotime(credit_today() . " UTC")) / 86400),
   ];
+}
+
+function credit_books_party_rows(PDO $db): array {
+  $rows = [];
+  foreach ($db->query("SELECT * FROM books_party_balances ORDER BY party_name")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+    $entryStmt = $db->prepare("SELECT * FROM books_party_entries WHERE party_id = ? ORDER BY entry_on, created_at");
+    $entryStmt->execute([$row["id"]]);
+    $entries = $entryStmt->fetchAll(PDO::FETCH_ASSOC);
+    $collected = 0;
+    $transferred = 0;
+    $paid = 0;
+    $mappedEntries = [];
+    foreach ($entries as $entry) {
+      $amount = (int)$entry["amount_pkr"];
+      if ($entry["kind"] === "collection") $collected += $amount;
+      if ($entry["kind"] === "transfer") $transferred += $amount;
+      if ($entry["kind"] === "payment") $paid += $amount;
+      $mappedEntries[] = [
+        "id" => $entry["id"],
+        "kind" => $entry["kind"],
+        "amountPkr" => $amount,
+        "entryOn" => $entry["entry_on"],
+        "reference" => $entry["reference"],
+        "notes" => $entry["notes"],
+      ];
+    }
+    $rows[] = [
+      "id" => $row["id"],
+      "asOf" => $row["as_of"],
+      "partyName" => $row["party_name"],
+      "phone" => $row["phone"],
+      "receivablePkr" => (int)$row["receivable_pkr"],
+      "payablePkr" => (int)$row["payable_pkr"],
+      "collectedPkr" => $collected,
+      "transferredPkr" => $transferred,
+      "paidPkr" => $paid,
+      "receivableOutstandingPkr" => max(0, (int)$row["receivable_pkr"] - $collected - $transferred),
+      "payableOutstandingPkr" => max(0, (int)$row["payable_pkr"] - $paid),
+      "source" => $row["source"],
+      "notes" => $row["notes"],
+      "entries" => $mappedEntries,
+    ];
+  }
+  return $rows;
 }
 
 function credit_dashboard(PDO $db): array {
@@ -397,15 +475,29 @@ function credit_dashboard(PDO $db): array {
       $collectedDue += $invoice["paidPkr"];
     }
   }
+  $books = credit_books_party_rows($db);
+  $openingReceivables = array_sum(array_column($books, "receivableOutstandingPkr"));
   $suppliers = array_map(fn($row) => credit_supplier_balance($db, $row), $db->query("SELECT * FROM local_suppliers ORDER BY name")->fetchAll(PDO::FETCH_ASSOC));
-  $localBalance = array_sum(array_column($suppliers, "outstandingPkr"));
+  $manufacturerNames = array_map(fn($row) => strtolower($row["name"]), $suppliers);
+  $otherPayables = 0;
+  foreach ($books as $book) {
+    $party = strtolower($book["partyName"]);
+    $matched = false;
+    foreach ($manufacturerNames as $name) {
+      if (str_contains($party, $name) || str_contains($name, $party)) $matched = true;
+    }
+    if (!$matched) $otherPayables += $book["payableOutstandingPkr"];
+  }
+  $receivables += $openingReceivables;
+  $current += $openingReceivables;
+  $localBalance = array_sum(array_column($suppliers, "outstandingPkr")) + $otherPayables;
   $monthly = array_sum(array_map(fn($row) => (int)($row["monthlyRepaymentPkr"] ?? 0), $suppliers));
   $shipments = array_map(fn($row) => credit_shipment_row($db, $row), $db->query("SELECT * FROM import_shipments ORDER BY due_on")->fetchAll(PDO::FETCH_ASSOC));
   $importLiability = 0;
   $inventory = 0;
   $risks = [];
   foreach ($shipments as $shipment) {
-    if ($shipment["status"] !== "paid" && $shipment["landedCostPkr"] !== null) $importLiability += $shipment["landedCostPkr"];
+    if ($shipment["status"] !== "paid" && $shipment["remainingLiabilityPkr"] !== null) $importLiability += $shipment["remainingLiabilityPkr"];
     if ($shipment["landedCostPkr"] !== null) $inventory += max(0, $shipment["landedCostPkr"] - (int)round($shipment["salesPkr"] > 0 ? 0 : $shipment["landedCostPkr"]));
     if ($shipment["status"] !== "paid" && $shipment["daysToSupplierDue"] <= 30) {
       $risks[] = [
@@ -438,12 +530,14 @@ function credit_dashboard(PDO $db): array {
   return [
     "asOf" => $today,
     "totalFarmerReceivablesPkr" => $receivables,
+    "openingVyaparReceivablesPkr" => $openingReceivables,
     "currentReceivablesPkr" => $current,
     "overdueReceivablesPkr" => $overdue,
     "collectionsDue7Pkr" => $due7,
     "collectionsDue15Pkr" => $due15,
     "collectionsDue30Pkr" => $due30,
     "localSupplierBalancePkr" => $localBalance,
+    "otherPartyPayablesPkr" => $otherPayables,
     "monthlyManufacturerRepaymentPkr" => $monthly ?: null,
     "importLiabilitiesPkr" => $importLiability,
     "inventoryPkr" => $inventory,
@@ -554,6 +648,7 @@ function handle_credit_request(PDO $db, string $method, string $path, ?array $ad
       "payments" => $db->query("SELECT id, invoice_id AS invoiceId, farmer_id AS farmerId, amount_pkr AS amountPkr, paid_on AS paidOn, reference FROM credit_payments ORDER BY paid_on DESC")->fetchAll(PDO::FETCH_ASSOC),
       "events" => $db->query("SELECT e.*, f.farm_name FROM credit_events e JOIN farmers f ON f.id = e.farmer_id ORDER BY e.created_at DESC")->fetchAll(PDO::FETCH_ASSOC),
       "suppliers" => array_map(fn($row) => credit_supplier_balance($db, $row), $db->query("SELECT * FROM local_suppliers ORDER BY name")->fetchAll(PDO::FETCH_ASSOC)),
+      "booksParties" => credit_books_party_rows($db),
       "shipments" => array_map(fn($row) => credit_shipment_row($db, $row), $db->query("SELECT * FROM import_shipments ORDER BY due_on")->fetchAll(PDO::FETCH_ASSOC)),
       "pilotGuidance" => [
         ["category" => "New verified farm", "limit" => "Rs 100,000-250,000", "terms" => "Short credit or cash initially"],
@@ -679,6 +774,51 @@ function handle_credit_request(PDO $db, string $method, string $path, ?array $ad
     json_out(200, ["success" => true, "notice" => "A flock loss does not cancel the invoice unless management records a written restructuring."]);
   }
 
+  if ($method === "POST" && $path === "/admin/credit/books-parties") {
+    if (!credit_can_write_money($role)) json_out(403, ["error" => "This staff role cannot change opening party books."]);
+    $body = body_json();
+    $partyName = trim((string)($body["partyName"] ?? ""));
+    $asOf = credit_date($body["asOf"] ?? "") ?: credit_today();
+    if ($partyName === "") json_out(422, ["error" => "Enter the party name from the books."]);
+    $receivable = credit_money($body["receivablePkr"] ?? 0);
+    $payable = credit_money($body["payablePkr"] ?? 0);
+    if ($receivable < 0 || $payable < 0) json_out(422, ["error" => "Opening balances cannot be negative."]);
+    if ($receivable === 0 && $payable === 0) json_out(422, ["error" => "Enter a receivable or payable opening balance."]);
+    $existing = $db->prepare("SELECT id FROM books_party_balances WHERE party_name = ? AND as_of = ?");
+    $existing->execute([$partyName, $asOf]);
+    if ($existing->fetchColumn()) json_out(409, ["error" => "This party opening balance is already recorded for that date."]);
+    $partyId = credit_id();
+    $db->prepare("INSERT INTO books_party_balances (id, as_of, party_name, phone, receivable_pkr, payable_pkr, source, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      ->execute([$partyId, $asOf, substr($partyName, 0, 160), substr(trim((string)($body["phone"] ?? "")), 0, 40), $receivable, $payable, substr(trim((string)($body["source"] ?? "Vyapar party report")), 0, 120), substr(trim((string)($body["notes"] ?? "")), 0, 400), credit_now()]);
+    credit_audit($db, $role, "books_party_opened", "books_party", $partyId, $partyName);
+    $saved = null;
+    foreach (credit_books_party_rows($db) as $row) if ($row["id"] === $partyId) $saved = $row;
+    json_out(201, ["party" => $saved]);
+  }
+
+  if ($method === "POST" && preg_match('#^/admin/credit/books-parties/([a-z0-9]+)/entries$#', $path, $m)) {
+    if (!credit_can_write_money($role)) json_out(403, ["error" => "This staff role cannot record books collections or payments."]);
+    $stmt = $db->prepare("SELECT * FROM books_party_balances WHERE id = ?");
+    $stmt->execute([$m[1]]);
+    $party = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$party) json_out(404, ["error" => "Opening party balance not found."]);
+    $body = body_json();
+    $kind = in_array($body["kind"] ?? "", ["payment", "collection", "transfer"], true) ? $body["kind"] : "";
+    if ($kind === "") json_out(422, ["error" => "Select collection, payment or transfer."]);
+    $amount = credit_money($body["amountPkr"] ?? 0);
+    if ($amount <= 0) json_out(422, ["error" => "Enter an amount."]);
+    $mapped = null;
+    foreach (credit_books_party_rows($db) as $row) if ($row["id"] === $party["id"]) $mapped = $row;
+    if (($kind === "collection" || $kind === "transfer") && $amount > $mapped["receivableOutstandingPkr"]) json_out(422, ["error" => "This amount is larger than the remaining receivable."]);
+    if ($kind === "payment" && $amount > $mapped["payableOutstandingPkr"]) json_out(422, ["error" => "This payment is larger than the remaining payable."]);
+    $db->prepare("INSERT INTO books_party_entries (id, party_id, kind, amount_pkr, entry_on, reference, notes, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      ->execute([credit_id(), $party["id"], $kind, $amount, credit_date($body["entryOn"] ?? "") ?: credit_today(), substr(trim((string)($body["reference"] ?? "")), 0, 80), substr(trim((string)($body["notes"] ?? "")), 0, 400), $role, credit_now()]);
+    credit_audit($db, $role, "books_party_" . $kind, "books_party", $party["id"], (string)$amount);
+    $saved = null;
+    foreach (credit_books_party_rows($db) as $row) if ($row["id"] === $party["id"]) $saved = $row;
+    json_out(201, ["party" => $saved]);
+  }
+
   if ($method === "POST" && $path === "/admin/credit/suppliers") {
     if (!credit_can_write_money($role)) json_out(403, ["error" => "This staff role cannot change supplier ledgers."]);
     $body = body_json();
@@ -723,8 +863,8 @@ function handle_credit_request(PDO $db, string $method, string $path, ?array $ad
     if ($importBlock && empty($body["authorisedOverride"]) === false && !credit_can_approve($role)) json_out(403, ["error" => "Only authorised management can override an overdue import block."]);
     $days = array_key_exists("creditDays", $body) && $body["creditDays"] !== "" ? credit_money($body["creditDays"]) : (int)credit_setting($db, "credit_default_import_days", "120");
     $id = credit_id();
-    $db->prepare("INSERT INTO import_shipments (id, supplier_name, purchase_order, invoice_number, product_details, currency, invoice_value, bl_date, credit_days, due_on, expected_arrival, actual_arrival, clearance_status, landed_cost_pkr, stock_received, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      ->execute([$id, substr($supplier, 0, 120), substr(trim((string)($body["purchaseOrder"] ?? "")), 0, 80), substr(trim((string)($body["invoiceNumber"] ?? "")), 0, 80), substr($product, 0, 400), substr(trim((string)($body["currency"] ?? "USD")), 0, 8), (float)($body["invoiceValue"] ?? 0), $blDate, $days, credit_add_days($blDate, $days), credit_date($body["expectedArrival"] ?? "") ?: null, credit_date($body["actualArrival"] ?? "") ?: null, substr(trim((string)($body["clearanceStatus"] ?? "pending")), 0, 40), array_key_exists("landedCostPkr", $body) && $body["landedCostPkr"] !== "" ? credit_money($body["landedCostPkr"]) : null, array_key_exists("stockReceived", $body) && $body["stockReceived"] !== "" ? credit_money($body["stockReceived"]) : null, "open", credit_now()]);
+    $db->prepare("INSERT INTO import_shipments (id, supplier_name, purchase_order, invoice_number, product_details, currency, invoice_value, bl_date, credit_days, due_on, expected_arrival, actual_arrival, clearance_status, landed_cost_pkr, stock_received, paid_value, paid_pkr, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      ->execute([$id, substr($supplier, 0, 120), substr(trim((string)($body["purchaseOrder"] ?? "")), 0, 80), substr(trim((string)($body["invoiceNumber"] ?? "")), 0, 80), substr($product, 0, 400), substr(trim((string)($body["currency"] ?? "USD")), 0, 8), (float)($body["invoiceValue"] ?? 0), $blDate, $days, credit_add_days($blDate, $days), credit_date($body["expectedArrival"] ?? "") ?: null, credit_date($body["actualArrival"] ?? "") ?: null, substr(trim((string)($body["clearanceStatus"] ?? "pending")), 0, 40), array_key_exists("landedCostPkr", $body) && $body["landedCostPkr"] !== "" ? credit_money($body["landedCostPkr"]) : null, array_key_exists("stockReceived", $body) && $body["stockReceived"] !== "" ? credit_money($body["stockReceived"]) : null, array_key_exists("paidValue", $body) && $body["paidValue"] !== "" ? (float)$body["paidValue"] : 0, array_key_exists("paidPkr", $body) && $body["paidPkr"] !== "" ? credit_money($body["paidPkr"]) : 0, "open", credit_now()]);
     credit_audit($db, $role, "import_shipment_created", "import_shipment", $id, $blDate);
     $saved = $db->prepare("SELECT * FROM import_shipments WHERE id = ?");
     $saved->execute([$id]);
@@ -741,7 +881,7 @@ function handle_credit_request(PDO $db, string $method, string $path, ?array $ad
     $blDate = array_key_exists("blDate", $body) ? credit_date($body["blDate"]) : $shipment["bl_date"];
     $days = array_key_exists("creditDays", $body) ? credit_money($body["creditDays"]) : (int)$shipment["credit_days"];
     if ($blDate === "") json_out(422, ["error" => "Bill of Lading date is required."]);
-    $db->prepare("UPDATE import_shipments SET supplier_name = ?, purchase_order = ?, invoice_number = ?, product_details = ?, currency = ?, invoice_value = ?, bl_date = ?, credit_days = ?, due_on = ?, expected_arrival = ?, actual_arrival = ?, clearance_status = ?, landed_cost_pkr = ?, stock_received = ?, status = ? WHERE id = ?")
+    $db->prepare("UPDATE import_shipments SET supplier_name = ?, purchase_order = ?, invoice_number = ?, product_details = ?, currency = ?, invoice_value = ?, bl_date = ?, credit_days = ?, due_on = ?, expected_arrival = ?, actual_arrival = ?, clearance_status = ?, landed_cost_pkr = ?, stock_received = ?, paid_value = ?, paid_pkr = ?, status = ? WHERE id = ?")
       ->execute([
         substr(trim((string)($body["supplierName"] ?? $shipment["supplier_name"])), 0, 120),
         $body["purchaseOrder"] ?? $shipment["purchase_order"],
@@ -757,6 +897,8 @@ function handle_credit_request(PDO $db, string $method, string $path, ?array $ad
         $body["clearanceStatus"] ?? $shipment["clearance_status"],
         array_key_exists("landedCostPkr", $body) ? ($body["landedCostPkr"] === "" || $body["landedCostPkr"] === null ? null : credit_money($body["landedCostPkr"])) : $shipment["landed_cost_pkr"],
         array_key_exists("stockReceived", $body) ? ($body["stockReceived"] === "" || $body["stockReceived"] === null ? null : credit_money($body["stockReceived"])) : $shipment["stock_received"],
+        array_key_exists("paidValue", $body) ? (float)$body["paidValue"] : ($shipment["paid_value"] ?? 0),
+        array_key_exists("paidPkr", $body) ? credit_money($body["paidPkr"]) : ($shipment["paid_pkr"] ?? 0),
         in_array($body["status"] ?? "", ["open", "arrived", "cleared", "paid"], true) ? $body["status"] : $shipment["status"],
         $shipment["id"],
       ]);

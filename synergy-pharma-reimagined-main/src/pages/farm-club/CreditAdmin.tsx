@@ -53,7 +53,8 @@ type CreditAdminData = {
   invoices: CreditInvoice[];
   events: Array<{ id: string; farm_name: string; kind: string; status: string; details: string; invoice_id?: string | null }>;
   suppliers: Array<{ id: string; name: string; openingBalancePkr: number; outstandingPkr: number; monthlyRepaymentPkr: number | null; nextPaymentOn: string | null }>;
-  shipments: Array<{ id: string; supplierName: string; productDetails: string; blDate: string; dueOn: string; creditDays: number; landedCostPkr: number | null; salesPkr: number; collectedPkr: number; collectionGapPkr: number | null; daysToSupplierDue: number; status: string }>;
+  booksParties: Array<{ id: string; asOf: string; partyName: string; phone: string | null; receivablePkr: number; payablePkr: number; collectedPkr: number; transferredPkr?: number; paidPkr: number; receivableOutstandingPkr: number; payableOutstandingPkr: number; source: string; notes: string | null }>;
+  shipments: Array<{ id: string; supplierName: string; productDetails: string; blDate: string; dueOn: string; creditDays: number; currency?: string; invoiceValue?: number; paidValue?: number; landedCostPkr: number | null; paidPkr: number; remainingLiabilityPkr: number | null; salesPkr: number; collectedPkr: number; collectionGapPkr: number | null; daysToSupplierDue: number; status: string }>;
   pilotGuidance: Array<{ category: string; limit: string; terms: string }>;
   canApproveCredit: boolean;
 };
@@ -65,6 +66,7 @@ const CreditAdmin = () => {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
+  const [booksQuery, setBooksQuery] = useState("");
 
   const load = async () => {
     const result = await farmClubApi.adminCredit();
@@ -115,10 +117,12 @@ const CreditAdmin = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {[
           ["Farmer receivables", dashboard.totalFarmerReceivablesPkr],
+          ["Opening Vyapar receivables", dashboard.openingVyaparReceivablesPkr],
           ["Current receivables", dashboard.currentReceivablesPkr],
           ["Overdue receivables", dashboard.overdueReceivablesPkr],
           ["Due in 30 days", dashboard.collectionsDue30Pkr],
           ["Local supplier balance", dashboard.localSupplierBalancePkr],
+          ["Other party payables", dashboard.otherPartyPayablesPkr],
           ["Import liabilities", dashboard.importLiabilitiesPkr],
           ["Customer advances", dashboard.customerAdvancesPkr],
           ["Net working-capital exposure", dashboard.netWorkingCapitalExposurePkr],
@@ -227,6 +231,110 @@ const CreditAdmin = () => {
                   <td className="p-2">{row.terms}</td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="bg-card border border-border rounded-xl p-5 shadow-card space-y-4">
+        <h3 className="font-display text-xl">Opening Vyapar party books</h3>
+        <p className="text-sm text-muted-foreground">
+          These opening balances come from the party report. Record a collection or payment only when cash actually moves. A transfer moves a remaining receivable onto a Farm Club invoice and is not cash. A balance drop without a receipt stays outstanding.
+        </p>
+        <Input value={booksQuery} onChange={(event) => setBooksQuery(event.target.value)} placeholder="Search party books" />
+        <form
+          className="grid md:grid-cols-2 gap-3"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const result = await farmClubApi.adminCreditBooksParty({
+              partyName: String(form.get("partyName") || ""),
+              phone: String(form.get("phone") || ""),
+              asOf: String(form.get("asOf") || ""),
+              receivablePkr: Number(form.get("receivablePkr") || 0),
+              payablePkr: Number(form.get("payablePkr") || 0),
+              source: String(form.get("source") || "Vyapar party report"),
+              notes: String(form.get("notes") || ""),
+            });
+            if (!result.ok) {
+              setError(result.error);
+              return;
+            }
+            setNotice("Opening party balance recorded. Credit is still not approved from this entry.");
+            event.currentTarget.reset();
+            await load();
+          }}
+        >
+          <Input name="partyName" placeholder="Party name" required />
+          <Input name="phone" placeholder="Phone, if printed" />
+          <Input name="asOf" type="date" defaultValue="2026-12-23" />
+          <Input name="receivablePkr" type="number" min="0" placeholder="Receivable PKR" />
+          <Input name="payablePkr" type="number" min="0" placeholder="Payable PKR" />
+          <Input name="source" defaultValue="Vyapar All Party Report 23-12-2026" />
+          <Input name="notes" placeholder="Notes" />
+          <Button type="submit" size="sm">Add opening balance</Button>
+        </form>
+        {(data.booksParties || []).length === 0 && <p className="text-sm text-muted-foreground">No opening party balances have been recorded.</p>}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead>
+              <tr className="text-left border-b border-border">
+                <th className="p-2">Party</th>
+                <th className="p-2">Receivable</th>
+                <th className="p-2">Payable</th>
+                <th className="p-2">As of</th>
+                <th className="p-2">Record cash</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(data.booksParties || [])
+                .filter((party) => party.partyName.toLowerCase().includes(booksQuery.trim().toLowerCase()))
+                .map((party) => (
+                  <tr key={party.id} className="border-b border-border/70 align-top">
+                    <td className="p-2">
+                      <p className="font-medium">{party.partyName}</p>
+                      <p className="text-xs text-muted-foreground">{party.phone || "No phone on the report"} · {party.source}</p>
+                    </td>
+                    <td className="p-2">
+                      <p>{formatPkr(party.receivableOutstandingPkr)}</p>
+                      {(party.transferredPkr || 0) > 0 && <p className="text-xs text-muted-foreground">Transferred {formatPkr(party.transferredPkr || 0)}</p>}
+                    </td>
+                    <td className="p-2">{formatPkr(party.payableOutstandingPkr)}</td>
+                    <td className="p-2">{party.asOf}</td>
+                    <td className="p-2">
+                      <form
+                        className="flex flex-wrap gap-2"
+                        onSubmit={async (event) => {
+                          event.preventDefault();
+                          const form = new FormData(event.currentTarget);
+                          const result = await farmClubApi.adminCreditBooksEntry(party.id, {
+                            kind: String(form.get("kind") || "collection"),
+                            amountPkr: Number(form.get("amountPkr") || 0),
+                            entryOn: String(form.get("entryOn") || ""),
+                            reference: String(form.get("reference") || ""),
+                          });
+                          if (!result.ok) {
+                            setError(result.error);
+                            return;
+                          }
+                          setNotice(String(form.get("kind") || "") === "transfer" ? `Opening balance transferred for ${party.partyName}. This is not a cash collection.` : `Cash recorded against ${party.partyName}.`);
+                          event.currentTarget.reset();
+                          await load();
+                        }}
+                      >
+                        <select name="kind" defaultValue={party.payableOutstandingPkr > 0 && party.receivableOutstandingPkr === 0 ? "payment" : "collection"} className="h-10 rounded-md border border-input bg-background px-3 text-sm">
+                          <option value="collection">Collection</option>
+                          <option value="payment">Payment</option>
+                          <option value="transfer">Transfer to invoice</option>
+                        </select>
+                        <Input name="amountPkr" type="number" min="1" placeholder="PKR" className="w-28" />
+                        <Input name="entryOn" type="date" className="w-40" />
+                        <Input name="reference" placeholder="Reference" className="w-32" />
+                        <Button type="submit" size="sm">Save</Button>
+                      </form>
+                    </td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         </div>
@@ -495,6 +603,8 @@ const CreditAdmin = () => {
             invoiceValue: Number(form.get("invoiceValue") || 0),
             currency: String(form.get("currency") || "USD"),
             landedCostPkr: String(form.get("landedCostPkr") || ""),
+            paidValue: String(form.get("paidValue") || ""),
+            paidPkr: String(form.get("paidPkr") || ""),
             expectedArrival: String(form.get("expectedArrival") || ""),
             purchaseOrder: String(form.get("purchaseOrder") || ""),
             invoiceNumber: String(form.get("invoiceNumber") || ""),
@@ -519,6 +629,8 @@ const CreditAdmin = () => {
         <Input name="invoiceValue" type="number" placeholder="Invoice value" />
         <Input name="currency" defaultValue="USD" />
         <Input name="landedCostPkr" type="number" placeholder="Landed cost PKR" />
+        <Input name="paidValue" type="number" placeholder="Amount already paid, invoice currency" />
+        <Input name="paidPkr" type="number" placeholder="Amount already paid PKR" />
         <Input name="expectedArrival" type="date" />
         <Input name="purchaseOrder" placeholder="Purchase order" />
         <Input name="invoiceNumber" placeholder="Supplier invoice number" />
@@ -529,7 +641,12 @@ const CreditAdmin = () => {
         <div key={shipment.id} className="bg-card border border-border rounded-xl p-5 shadow-card text-sm">
           <p className="font-semibold">{shipment.supplierName} · {shipment.productDetails}</p>
           <p>BL {shipment.blDate} · {shipment.creditDays} days · supplier due {shipment.dueOn} · {shipment.daysToSupplierDue} days remaining</p>
-          <p>Landed cost {shipment.landedCostPkr == null ? "not recorded" : formatPkr(shipment.landedCostPkr)} · sales {formatPkr(shipment.salesPkr)} · collected {formatPkr(shipment.collectedPkr)} · collection gap {shipment.collectionGapPkr == null ? "—" : formatPkr(shipment.collectionGapPkr)}</p>
+          {shipment.invoiceValue != null && (
+            <p>
+              Invoice {shipment.currency || "EUR"} {Number(shipment.invoiceValue).toLocaleString("en-PK")} · paid {shipment.currency || "EUR"} {Number(shipment.paidValue || 0).toLocaleString("en-PK")} · balance {shipment.currency || "EUR"} {Math.max(0, Number(shipment.invoiceValue) - Number(shipment.paidValue || 0)).toLocaleString("en-PK")}
+            </p>
+          )}
+          <p>Landed cost {shipment.landedCostPkr == null ? "not recorded" : formatPkr(shipment.landedCostPkr)} · paid {formatPkr(shipment.paidPkr || 0)} · remaining {shipment.remainingLiabilityPkr == null ? "—" : formatPkr(shipment.remainingLiabilityPkr)} · sales {formatPkr(shipment.salesPkr)} · collected {formatPkr(shipment.collectedPkr)} · collection gap {shipment.collectionGapPkr == null ? "—" : formatPkr(shipment.collectionGapPkr)}</p>
         </div>
       ))}
     </div>

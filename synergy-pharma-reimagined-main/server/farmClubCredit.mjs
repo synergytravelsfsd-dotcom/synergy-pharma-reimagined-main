@@ -133,10 +133,37 @@ export function ensureCreditSchema(db) {
       clearance_status TEXT NOT NULL,
       landed_cost_pkr INTEGER,
       stock_received INTEGER,
+      paid_value REAL,
+      paid_pkr INTEGER,
       status TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS books_party_balances (
+      id TEXT PRIMARY KEY,
+      as_of TEXT NOT NULL,
+      party_name TEXT NOT NULL,
+      phone TEXT,
+      receivable_pkr INTEGER NOT NULL,
+      payable_pkr INTEGER NOT NULL,
+      source TEXT NOT NULL,
+      notes TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS books_party_entries (
+      id TEXT PRIMARY KEY,
+      party_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      amount_pkr INTEGER NOT NULL,
+      entry_on TEXT NOT NULL,
+      reference TEXT,
+      notes TEXT,
+      recorded_by TEXT,
+      created_at TEXT NOT NULL
+    );
   `);
+  const shipmentColumns = db.prepare("PRAGMA table_info(import_shipments)").all().map((column) => column.name);
+  if (!shipmentColumns.includes("paid_value")) db.exec("ALTER TABLE import_shipments ADD COLUMN paid_value REAL");
+  if (!shipmentColumns.includes("paid_pkr")) db.exec("ALTER TABLE import_shipments ADD COLUMN paid_pkr INTEGER");
   const defaults = {
     credit_default_poultry_days: "60",
     credit_default_import_days: "120",
@@ -273,7 +300,10 @@ export function creditBookingBlock(db, farmerId) {
 }
 
 function overdueImportBlock(db) {
-  const overdue = db.prepare("SELECT id FROM import_shipments WHERE due_on < ? AND status NOT IN ('paid', 'closed', 'settled')").get(today());
+  const overdue = db.prepare("SELECT * FROM import_shipments WHERE due_on < ? AND status NOT IN ('paid', 'closed', 'settled')").all(today()).find((row) => {
+    const mapped = shipmentRow(db, row);
+    return mapped.remainingLiabilityPkr == null || mapped.remainingLiabilityPkr > 0;
+  });
   if (overdue) {
     return "An import balance is overdue. A new import order stays blocked until the overdue import is paid or management approves an exception.";
   }
@@ -305,6 +335,8 @@ function shipmentRow(db, row) {
   const sales = invoices.reduce((sum, invoice) => sum + invoice.amountPkr, 0);
   const collected = invoices.reduce((sum, invoice) => sum + invoice.paidPkr, 0);
   const landed = row.landed_cost_pkr;
+  const paidPkr = row.paid_pkr == null ? 0 : Number(row.paid_pkr);
+  const remaining = landed == null ? null : Math.max(0, landed - paidPkr);
   return {
     id: row.id,
     supplierName: row.supplier_name,
@@ -313,6 +345,8 @@ function shipmentRow(db, row) {
     productDetails: row.product_details,
     currency: row.currency,
     invoiceValue: row.invoice_value,
+    paidValue: row.paid_value == null ? 0 : Number(row.paid_value),
+    paidPkr,
     blDate: row.bl_date,
     creditDays: row.credit_days,
     dueOn: row.due_on,
@@ -324,11 +358,36 @@ function shipmentRow(db, row) {
     status: row.status,
     salesPkr: sales,
     collectedPkr: collected,
-    remainingLiabilityPkr: landed,
+    remainingLiabilityPkr: remaining,
     grossMarginPkr: landed == null ? null : sales - landed,
-    collectionGapPkr: landed == null ? null : Math.max(0, landed - collected),
+    collectionGapPkr: remaining == null ? null : Math.max(0, remaining - collected),
     daysToSupplierDue: Math.floor((Date.parse(`${row.due_on}T00:00:00Z`) - Date.parse(`${today()}T00:00:00Z`)) / 86400000),
   };
+}
+
+function booksPartyRows(db) {
+  return db.prepare("SELECT * FROM books_party_balances ORDER BY party_name").all().map((row) => {
+    const entries = db.prepare("SELECT * FROM books_party_entries WHERE party_id = ? ORDER BY entry_on, created_at").all(row.id);
+    const collected = entries.filter((entry) => entry.kind === "collection").reduce((sum, entry) => sum + entry.amount_pkr, 0);
+    const transferred = entries.filter((entry) => entry.kind === "transfer").reduce((sum, entry) => sum + entry.amount_pkr, 0);
+    const paid = entries.filter((entry) => entry.kind === "payment").reduce((sum, entry) => sum + entry.amount_pkr, 0);
+    return {
+      id: row.id,
+      asOf: row.as_of,
+      partyName: row.party_name,
+      phone: row.phone,
+      receivablePkr: row.receivable_pkr,
+      payablePkr: row.payable_pkr,
+      collectedPkr: collected,
+      transferredPkr: transferred,
+      paidPkr: paid,
+      receivableOutstandingPkr: Math.max(0, row.receivable_pkr - collected - transferred),
+      payableOutstandingPkr: Math.max(0, row.payable_pkr - paid),
+      source: row.source,
+      notes: row.notes,
+      entries: entries.map((entry) => ({ id: entry.id, kind: entry.kind, amountPkr: entry.amount_pkr, entryOn: entry.entry_on, reference: entry.reference, notes: entry.notes })),
+    };
+  });
 }
 
 function dashboard(db) {
@@ -353,15 +412,23 @@ function dashboard(db) {
       collectedDue += invoice.paidPkr;
     }
   }
+  const books = booksPartyRows(db);
+  const openingReceivables = books.reduce((sum, row) => sum + row.receivableOutstandingPkr, 0);
   const suppliers = db.prepare("SELECT * FROM local_suppliers ORDER BY name").all().map((row) => supplierBalance(db, row));
-  const localBalance = suppliers.reduce((sum, row) => sum + row.outstandingPkr, 0);
+  const manufacturerNames = suppliers.map((row) => row.name.toLowerCase());
+  const otherPayables = books
+    .filter((row) => !manufacturerNames.some((name) => row.partyName.toLowerCase().includes(name) || name.includes(row.partyName.toLowerCase())))
+    .reduce((sum, row) => sum + row.payableOutstandingPkr, 0);
+  receivables += openingReceivables;
+  current += openingReceivables;
+  const localBalance = suppliers.reduce((sum, row) => sum + row.outstandingPkr, 0) + otherPayables;
   const monthly = suppliers.reduce((sum, row) => sum + (row.monthlyRepaymentPkr || 0), 0);
   const shipments = db.prepare("SELECT * FROM import_shipments ORDER BY due_on").all().map((row) => shipmentRow(db, row));
   let importLiability = 0;
   let inventory = 0;
   const risks = [];
   for (const shipment of shipments) {
-    if (shipment.status !== "paid" && shipment.landedCostPkr != null) importLiability += shipment.landedCostPkr;
+    if (shipment.status !== "paid" && shipment.remainingLiabilityPkr != null) importLiability += shipment.remainingLiabilityPkr;
     if (shipment.landedCostPkr != null && shipment.salesPkr === 0) inventory += shipment.landedCostPkr;
     if (shipment.status !== "paid" && shipment.daysToSupplierDue <= 30) {
       risks.push({
@@ -382,12 +449,14 @@ function dashboard(db) {
   return {
     asOf: today(),
     totalFarmerReceivablesPkr: receivables,
+    openingVyaparReceivablesPkr: openingReceivables,
     currentReceivablesPkr: current,
     overdueReceivablesPkr: overdue,
     collectionsDue7Pkr: due7,
     collectionsDue15Pkr: due15,
     collectionsDue30Pkr: due30,
     localSupplierBalancePkr: localBalance,
+    otherPartyPayablesPkr: otherPayables,
     monthlyManufacturerRepaymentPkr: monthly || null,
     importLiabilitiesPkr: importLiability,
     inventoryPkr: inventory,
@@ -483,6 +552,7 @@ export async function handleCreditRequest({ req, res, db, pathname, url, json, r
       payments: db.prepare("SELECT id, invoice_id AS invoiceId, farmer_id AS farmerId, amount_pkr AS amountPkr, paid_on AS paidOn, reference FROM credit_payments ORDER BY paid_on DESC").all(),
       events: db.prepare("SELECT e.*, f.farm_name FROM credit_events e JOIN farmers f ON f.id = e.farmer_id ORDER BY e.created_at DESC").all(),
       suppliers: db.prepare("SELECT * FROM local_suppliers ORDER BY name").all().map((row) => supplierBalance(db, row)),
+      booksParties: booksPartyRows(db),
       shipments: db.prepare("SELECT * FROM import_shipments ORDER BY due_on").all().map((row) => shipmentRow(db, row)),
       pilotGuidance: [
         { category: "New verified farm", limit: "Rs 100,000-250,000", terms: "Short credit or cash initially" },
@@ -586,6 +656,42 @@ export async function handleCreditRequest({ req, res, db, pathname, url, json, r
     return reply(json, res, 200, { success: true, notice: "A flock loss does not cancel the invoice unless management records a written restructuring." });
   }
 
+  if (req.method === "POST" && pathname === "/api/farm-club/admin/credit/books-parties") {
+    if (!canWriteMoney(role)) return reply(json, res, 403, { error: "This staff role cannot change opening party books." });
+    const body = await readBody(req);
+    const partyName = String(body.partyName || "").trim();
+    const asOf = dateValue(body.asOf) || today();
+    if (!partyName) return reply(json, res, 422, { error: "Enter the party name from the books." });
+    const receivable = money(body.receivablePkr);
+    const payable = money(body.payablePkr);
+    if (receivable < 0 || payable < 0) return reply(json, res, 422, { error: "Opening balances cannot be negative." });
+    if (receivable === 0 && payable === 0) return reply(json, res, 422, { error: "Enter a receivable or payable opening balance." });
+    const existing = db.prepare("SELECT id FROM books_party_balances WHERE party_name = ? AND as_of = ?").get(partyName, asOf);
+    if (existing) return reply(json, res, 409, { error: "This party opening balance is already recorded for that date." });
+    const partyId = id();
+    db.prepare("INSERT INTO books_party_balances (id, as_of, party_name, phone, receivable_pkr, payable_pkr, source, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(partyId, asOf, partyName.slice(0, 160), String(body.phone || "").slice(0, 40), receivable, payable, String(body.source || "Vyapar party report").slice(0, 120), String(body.notes || "").slice(0, 400), now());
+    audit(db, role, "books_party_opened", "books_party", partyId, partyName);
+    return reply(json, res, 201, { party: booksPartyRows(db).find((row) => row.id === partyId) });
+  }
+
+  const booksEntryMatch = pathname.match(/^\/api\/farm-club\/admin\/credit\/books-parties\/([a-z0-9]+)\/entries$/);
+  if (req.method === "POST" && booksEntryMatch) {
+    if (!canWriteMoney(role)) return reply(json, res, 403, { error: "This staff role cannot record books collections or payments." });
+    const party = db.prepare("SELECT * FROM books_party_balances WHERE id = ?").get(booksEntryMatch[1]);
+    if (!party) return reply(json, res, 404, { error: "Opening party balance not found." });
+    const body = await readBody(req);
+    const kind = ["payment", "collection", "transfer"].includes(body.kind) ? body.kind : "";
+    if (!kind) return reply(json, res, 422, { error: "Select collection, payment or transfer." });
+    const amount = money(body.amountPkr);
+    if (amount <= 0) return reply(json, res, 422, { error: "Enter an amount." });
+    const mapped = booksPartyRows(db).find((row) => row.id === party.id);
+    if ((kind === "collection" || kind === "transfer") && amount > mapped.receivableOutstandingPkr) return reply(json, res, 422, { error: "This amount is larger than the remaining receivable." });
+    if (kind === "payment" && amount > mapped.payableOutstandingPkr) return reply(json, res, 422, { error: "This payment is larger than the remaining payable." });
+    db.prepare("INSERT INTO books_party_entries (id, party_id, kind, amount_pkr, entry_on, reference, notes, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(id(), party.id, kind, amount, dateValue(body.entryOn) || today(), String(body.reference || "").slice(0, 80), String(body.notes || "").slice(0, 400), role, now());
+    audit(db, role, `books_party_${kind}`, "books_party", party.id, String(amount));
+    return reply(json, res, 201, { party: booksPartyRows(db).find((row) => row.id === party.id) });
+  }
+
   if (req.method === "POST" && pathname === "/api/farm-club/admin/credit/suppliers") {
     if (!canWriteMoney(role)) return reply(json, res, 403, { error: "This staff role cannot change supplier ledgers." });
     const body = await readBody(req);
@@ -622,7 +728,7 @@ export async function handleCreditRequest({ req, res, db, pathname, url, json, r
     if (importBlock && !body.authorisedOverride) return reply(json, res, 409, { error: importBlock });
     const days = body.creditDays === "" || body.creditDays == null ? Number(setting(db, "credit_default_import_days", "120")) : money(body.creditDays);
     const shipmentId = id();
-    db.prepare("INSERT INTO import_shipments (id, supplier_name, purchase_order, invoice_number, product_details, currency, invoice_value, bl_date, credit_days, due_on, expected_arrival, actual_arrival, clearance_status, landed_cost_pkr, stock_received, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(shipmentId, supplier.slice(0, 120), String(body.purchaseOrder || "").slice(0, 80), String(body.invoiceNumber || "").slice(0, 80), product.slice(0, 400), String(body.currency || "USD").slice(0, 8), Number(body.invoiceValue || 0), blDate, days, addDays(blDate, days), dateValue(body.expectedArrival) || null, dateValue(body.actualArrival) || null, String(body.clearanceStatus || "pending").slice(0, 40), body.landedCostPkr === "" || body.landedCostPkr == null ? null : money(body.landedCostPkr), body.stockReceived === "" || body.stockReceived == null ? null : money(body.stockReceived), "open", now());
+    db.prepare("INSERT INTO import_shipments (id, supplier_name, purchase_order, invoice_number, product_details, currency, invoice_value, bl_date, credit_days, due_on, expected_arrival, actual_arrival, clearance_status, landed_cost_pkr, stock_received, paid_value, paid_pkr, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(shipmentId, supplier.slice(0, 120), String(body.purchaseOrder || "").slice(0, 80), String(body.invoiceNumber || "").slice(0, 80), product.slice(0, 400), String(body.currency || "USD").slice(0, 8), Number(body.invoiceValue || 0), blDate, days, addDays(blDate, days), dateValue(body.expectedArrival) || null, dateValue(body.actualArrival) || null, String(body.clearanceStatus || "pending").slice(0, 40), body.landedCostPkr === "" || body.landedCostPkr == null ? null : money(body.landedCostPkr), body.stockReceived === "" || body.stockReceived == null ? null : money(body.stockReceived), body.paidValue === "" || body.paidValue == null ? 0 : Number(body.paidValue), body.paidPkr === "" || body.paidPkr == null ? 0 : money(body.paidPkr), "open", now());
     audit(db, role, "import_shipment_created", "import_shipment", shipmentId, blDate);
     return reply(json, res, 201, { shipment: shipmentRow(db, db.prepare("SELECT * FROM import_shipments WHERE id = ?").get(shipmentId)) });
   }
@@ -636,7 +742,7 @@ export async function handleCreditRequest({ req, res, db, pathname, url, json, r
     const blDate = Object.prototype.hasOwnProperty.call(body, "blDate") ? dateValue(body.blDate) : shipment.bl_date;
     const days = Object.prototype.hasOwnProperty.call(body, "creditDays") ? money(body.creditDays) : shipment.credit_days;
     if (!blDate) return reply(json, res, 422, { error: "Bill of Lading date is required." });
-    db.prepare("UPDATE import_shipments SET supplier_name = ?, purchase_order = ?, invoice_number = ?, product_details = ?, currency = ?, invoice_value = ?, bl_date = ?, credit_days = ?, due_on = ?, expected_arrival = ?, actual_arrival = ?, clearance_status = ?, landed_cost_pkr = ?, stock_received = ?, status = ? WHERE id = ?").run(
+    db.prepare("UPDATE import_shipments SET supplier_name = ?, purchase_order = ?, invoice_number = ?, product_details = ?, currency = ?, invoice_value = ?, bl_date = ?, credit_days = ?, due_on = ?, expected_arrival = ?, actual_arrival = ?, clearance_status = ?, landed_cost_pkr = ?, stock_received = ?, paid_value = ?, paid_pkr = ?, status = ? WHERE id = ?").run(
       String(body.supplierName ?? shipment.supplier_name).slice(0, 120),
       body.purchaseOrder ?? shipment.purchase_order,
       body.invoiceNumber ?? shipment.invoice_number,
@@ -651,6 +757,8 @@ export async function handleCreditRequest({ req, res, db, pathname, url, json, r
       body.clearanceStatus ?? shipment.clearance_status,
       Object.prototype.hasOwnProperty.call(body, "landedCostPkr") ? (body.landedCostPkr === "" || body.landedCostPkr == null ? null : money(body.landedCostPkr)) : shipment.landed_cost_pkr,
       Object.prototype.hasOwnProperty.call(body, "stockReceived") ? (body.stockReceived === "" || body.stockReceived == null ? null : money(body.stockReceived)) : shipment.stock_received,
+      Object.prototype.hasOwnProperty.call(body, "paidValue") ? Number(body.paidValue || 0) : shipment.paid_value,
+      Object.prototype.hasOwnProperty.call(body, "paidPkr") ? money(body.paidPkr) : shipment.paid_pkr,
       ["open", "arrived", "cleared", "paid"].includes(body.status) ? body.status : shipment.status,
       shipment.id,
     );

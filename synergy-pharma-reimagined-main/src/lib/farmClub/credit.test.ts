@@ -9,6 +9,7 @@ import {
   flockLossKeepsInvoicePayable,
   invoiceDueDate,
   membershipApprovesCredit,
+  CREDIT_COLLECTIONS_POLICY,
   netWorkingCapitalExposure,
   outstandingPkr,
 } from "./credit";
@@ -73,6 +74,11 @@ describe("Farm Club credit rules", () => {
     expect(importOrderBlockedByOverdue(2924540, "2026-12-10", "2026-12-23")).toMatch(/overdue/i);
     expect(importOrderBlockedByOverdue(0, "2026-12-10", "2026-12-23")).toBeNull();
     expect(importOrderBlockedByOverdue(2924540, "2026-12-30", "2026-12-23")).toBeNull();
+  });
+
+  it("keeps opening Vyapar balances separate from Farm Club credit approval", () => {
+    expect(membershipApprovesCredit()).toBe(false);
+    expect(CREDIT_COLLECTIONS_POLICY[0]).toMatch(/Vyapar balances are reconciled before any new Farm Club limit/);
   });
 
   it("measures working-capital exposure without treating supplier credit as income", () => {

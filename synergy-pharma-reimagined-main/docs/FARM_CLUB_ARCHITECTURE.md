@@ -34,6 +34,8 @@ Membership does not approve credit. Credit accounts, invoices, collections, loca
 
 The operating draft in `docs/FARM_CLUB_CREDIT_COLLECTIONS_POLICY.md` adds the 23 December 2026 books rules: new unsecured supply is blocked when an account has an outstanding balance and no collection in the last 60 days; a new import order is blocked while an import shipment is overdue; cash received is applied to the oldest due invoice; and no safe farmer-credit ceiling is set until receivable aging exists.
 
+Opening Vyapar party balances are stored separately from Farm Club credit accounts. A transfer entry can move a remaining receivable onto a Farm Club invoice without treating that movement as cash. Collections and supplier payments against opening balances are recorded only when cash actually moves.
+
 ## Security notes
 
 - Database files and `config.php` are denied by `.htaccess`
