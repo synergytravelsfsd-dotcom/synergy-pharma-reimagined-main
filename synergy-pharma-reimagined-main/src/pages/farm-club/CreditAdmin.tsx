@@ -19,6 +19,7 @@ type CreditAccount = {
   outstandingPkr: number;
   paymentDays: number | null;
   creditStartBasis: string | null;
+  notes?: string | null;
 };
 
 type CreditInvoice = {
@@ -102,6 +103,11 @@ const CreditAdmin = () => {
 
   const dashboard = data.dashboard;
   const risks = Array.isArray(dashboard.cashFlowRisks) ? dashboard.cashFlowRisks as Array<{ shipmentId: string; message: string; dueOn: string }> : [];
+  const capPkr = 1_000_000;
+  const overCap = data.accounts
+    .filter((account) => account.outstandingPkr > capPkr)
+    .sort((a, b) => b.outstandingPkr - a.outstandingPkr);
+  const recoverToCap = overCap.reduce((sum, account) => sum + (account.outstandingPkr - capPkr), 0);
 
   return (
     <div className="space-y-6">
@@ -209,6 +215,47 @@ const CreditAdmin = () => {
         <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
           {CREDIT_COLLECTIONS_POLICY.map((rule) => <li key={rule}>{rule}</li>)}
         </ul>
+      </div>
+
+      <div className="bg-card border border-border rounded-xl p-5 shadow-card space-y-4">
+        <h3 className="font-display text-xl">Rs 1 million collection list</h3>
+        <p className="text-sm text-muted-foreground">
+          Accounts above Rs 1,000,000 are reviewed every week. Collect the excess first. Record a collection only when cash is received. The remaining Rs 1,000,000 stays payable. New unsecured supply stays blocked while the balance is over the written limit or no collection has been recorded.
+        </p>
+        {overCap.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No account is currently above Rs 1,000,000.</p>
+        ) : (
+          <>
+            <p className="text-sm font-medium">Collect {formatPkr(recoverToCap)} from {overCap.length} accounts to reach the cap.</p>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-sm">
+                <thead>
+                  <tr className="text-left border-b border-border">
+                    <th className="p-2">Farm</th>
+                    <th className="p-2">Outstanding</th>
+                    <th className="p-2">Written limit</th>
+                    <th className="p-2">Collect to cap</th>
+                    <th className="p-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {overCap.map((account) => (
+                    <tr key={account.farmerId} className="border-b border-border/70">
+                      <td className="p-2">
+                        <p className="font-medium">{account.farmName}</p>
+                        <p className="text-xs text-muted-foreground">{account.membershipNumber}</p>
+                      </td>
+                      <td className="p-2">{formatPkr(account.outstandingPkr)}</td>
+                      <td className="p-2">{formatPkr(account.creditLimitPkr)}</td>
+                      <td className="p-2">{formatPkr(account.outstandingPkr - capPkr)}</td>
+                      <td className="p-2">{account.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="bg-card border border-border rounded-xl p-5 shadow-card">
@@ -389,7 +436,7 @@ const CreditAdmin = () => {
               <option value="delivery_date">Starts on delivery date</option>
               <option value="invoice_date">Starts on invoice date</option>
             </select>
-            <Input name="notes" placeholder="Credit notes" />
+            <Input name="notes" defaultValue={account.notes || ""} placeholder="Credit notes" />
             {data.canApproveCredit ? <Button type="submit" size="sm">Save credit decision</Button> : <p className="text-xs text-muted-foreground">This role can view credit records and cannot approve limits.</p>}
           </form>
         ))}
