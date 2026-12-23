@@ -112,7 +112,7 @@ const CreditAdmin = () => {
       {error && <p className="text-destructive">{error}</p>}
       {notice && <p className="text-secondary font-medium">{notice}</p>}
 
-      <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {[
           ["Farmer receivables", dashboard.totalFarmerReceivablesPkr],
           ["Current receivables", dashboard.currentReceivablesPkr],
@@ -211,7 +211,7 @@ const CreditAdmin = () => {
         <h3 className="font-display text-xl mb-3">Pilot credit guidance</h3>
         <p className="text-sm text-muted-foreground mb-3">These starting ranges are for pilot testing. They are not automatic entitlements.</p>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[520px] text-sm">
             <thead>
               <tr className="text-left border-b border-border">
                 <th className="p-2">Category</th>

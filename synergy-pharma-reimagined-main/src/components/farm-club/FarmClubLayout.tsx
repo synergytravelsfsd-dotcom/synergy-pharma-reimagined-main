@@ -9,6 +9,7 @@ export function FarmClubSubnav() {
   const location = useLocation();
   return (
     <div className="border-b border-border bg-card/90 backdrop-blur sticky top-24 z-40">
+      <div className="relative">
       <div className="container mx-auto px-4 lg:px-8 py-3 flex gap-2 overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]">
         {FARM_CLUB_NAV.map((item) => {
           const active = location.pathname === item.path;
@@ -34,6 +35,8 @@ export function FarmClubSubnav() {
         >
           Member Login
         </Link>
+      </div>
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent md:hidden" />
       </div>
     </div>
   );

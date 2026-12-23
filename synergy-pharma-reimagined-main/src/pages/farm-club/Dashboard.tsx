@@ -384,7 +384,7 @@ const Dashboard = () => {
                     <p className="text-sm">Credit start: {credit.account.creditStartBasis ? credit.account.creditStartBasis.replace(/_/g, " ") : "Not approved"}</p>
                     {credit.invoices.length === 0 && <p className="text-sm text-muted-foreground">No credit invoices are recorded on this account.</p>}
                     {credit.invoices.map((invoice) => (
-                      <p key={invoice.id} className="text-sm">{invoice.invoiceNumber} · {invoice.productName} · outstanding {formatPkr(invoice.outstandingPkr)} · due {invoice.dueOn} · {invoice.status}</p>
+                      <p key={invoice.id} className="text-sm break-words">{invoice.invoiceNumber} · {invoice.productName} · outstanding {formatPkr(invoice.outstandingPkr)} · due {invoice.dueOn} · {invoice.status}</p>
                     ))}
                     {credit.payments.map((payment) => (
                       <p key={payment.id} className="text-sm">Payment {formatPkr(payment.amountPkr)} on {payment.paidOn}{payment.reference ? ` · ${payment.reference}` : ""}</p>

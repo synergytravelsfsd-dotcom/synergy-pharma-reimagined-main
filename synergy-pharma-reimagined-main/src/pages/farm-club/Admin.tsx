@@ -14,6 +14,18 @@ import ScaleAdmin from "./ScaleAdmin";
 import ContentAdmin from "./ContentAdmin";
 import CreditAdmin from "./CreditAdmin";
 
+const ADMIN_SECTIONS = [
+  { id: "farmers", label: "Farmers" },
+  { id: "plans", label: "Plans" },
+  { id: "commercial", label: "Products" },
+  { id: "retention", label: "Retention" },
+  { id: "scale", label: "Reports" },
+  { id: "content", label: "Content" },
+  { id: "credit", label: "Credit" },
+] as const;
+
+type AdminSection = (typeof ADMIN_SECTIONS)[number]["id"];
+
 const Admin = () => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -25,6 +37,7 @@ const Admin = () => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [editingFarmerId, setEditingFarmerId] = useState("");
+  const [section, setSection] = useState<AdminSection>("farmers");
 
   const load = async (q = query, cat = category) => {
     const params = new URLSearchParams();
@@ -114,18 +127,36 @@ const Admin = () => {
           {authed && (
             <>
               {error && <p className="text-sm text-destructive">{error}</p>}
-              <div className="flex flex-wrap gap-3">
-                <Input placeholder="Search mobile, city, farm or membership number" value={query} onChange={(e) => setQuery(e.target.value)} className="max-w-sm" />
-                <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <div className="relative">
+                <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 [-webkit-overflow-scrolling:touch]">
+                  {ADMIN_SECTIONS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSection(item.id)}
+                      className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        section === item.id ? "bg-secondary text-secondary-foreground" : "bg-muted text-foreground/80 hover:bg-secondary/15"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {section === "farmers" && (
+              <>
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <Input placeholder="Search farms" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full sm:max-w-sm" />
+                <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-auto" value={category} onChange={(e) => setCategory(e.target.value)}>
                   <option value="">All categories</option>
                   <option value="poultry">Poultry</option>
                   <option value="dairy_livestock">Dairy / livestock</option>
                 </select>
-                <Button variant="outline" onClick={() => load()}>Search</Button>
-                <Button variant="secondary" onClick={exportCsv}>Export CSV</Button>
+                <Button variant="outline" className="w-full sm:w-auto" onClick={() => load()}>Search</Button>
+                <Button variant="secondary" className="w-full sm:w-auto" onClick={exportCsv}>Export CSV</Button>
               </div>
               <div className="overflow-x-auto bg-card border border-border rounded-2xl shadow-card">
-                <table className="w-full text-sm">
+                <table className="w-full min-w-[760px] text-sm">
                   <thead>
                     <tr className="border-b text-left">
                       <th className="p-3">Member</th>
@@ -156,11 +187,13 @@ const Admin = () => {
                           <div className="text-muted-foreground">Requested {farmer.requested_plan_id}</div>
                           <div className="text-muted-foreground">{farmer.verification_status}</div>
                         </td>
-                        <td className="p-3 space-y-2">
+                        <td className="p-3">
+                          <div className="flex flex-wrap gap-2">
                           <Button size="sm" variant="outline" onClick={() => setEditingFarmerId(editingFarmerId === farmer.id ? "" : farmer.id)}>{editingFarmerId === farmer.id ? "Close edit" : "Edit"}</Button>
                           <Button size="sm" variant="outline" onClick={() => updateFarmer(farmer.id, { verificationStatus: "verified" })}>Verify farm</Button>
                           <Button size="sm" variant="outline" onClick={() => updateFarmer(farmer.id, { membershipPlanId: farmer.requested_plan_id, confirmPayment: true })}>Confirm payment</Button>
                           <Button size="sm" variant="outline" onClick={() => updateFarmer(farmer.id, { membershipStatus: "suspended" })}>Suspend</Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -252,6 +285,9 @@ const Admin = () => {
                   </tbody>
                 </table>
               </div>
+              </>
+              )}
+              {section === "plans" && (
               <div className="grid md:grid-cols-2 gap-4">
                 {plans.map((plan) => (
                   <form
@@ -283,11 +319,12 @@ const Admin = () => {
                   </form>
                 ))}
               </div>
-              <CommercialAdmin />
-              <RetentionAdmin />
-              <ScaleAdmin />
-              <ContentAdmin />
-              <CreditAdmin />
+              )}
+              {section === "commercial" && <CommercialAdmin />}
+              {section === "retention" && <RetentionAdmin />}
+              {section === "scale" && <ScaleAdmin />}
+              {section === "content" && <ContentAdmin />}
+              {section === "credit" && <CreditAdmin />}
             </>
           )}
         </div>

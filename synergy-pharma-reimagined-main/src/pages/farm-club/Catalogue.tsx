@@ -60,7 +60,10 @@ const Catalogue = () => {
                 {supplyStatementFor(product.name) && <p className="text-sm mb-2">{supplyStatementFor(product.name)}</p>}
                 <p className="text-sm">Manufacturer: {product.manufacturerName || "To be confirmed"}</p>
                 <p className="text-sm">Origin: {product.countryOfOrigin || "To be confirmed"}</p>
-                <p className="text-sm">Pack: {product.packSize || "To be confirmed"}</p>
+                <p className="text-sm">Available packs: {product.packSize || "To be confirmed"}</p>
+                {product.pricePackSize && product.pricePackSize !== product.packSize && (
+                  <p className="text-sm">Priced packing: {product.pricePackSize}</p>
+                )}
                 <p className="text-sm">Availability: {product.availability === "available" ? "Published as available" : "Not currently listed as available"}</p>
                 {product.unitPricePkr != null && (
                   <p className="text-sm font-semibold mt-2">

@@ -67,8 +67,23 @@ const Membership = () => {
             ))}
           </div>
 
-          <div className="overflow-x-auto bg-card border border-border rounded-2xl shadow-card">
-            <table className="w-full text-sm">
+          <div className="space-y-4 md:hidden">
+            {plans.map((plan) => (
+              <div key={plan.id} className="bg-card border border-border rounded-2xl p-5 shadow-card">
+                <h3 className="font-display text-xl mb-3">{plan.name}</h3>
+                <ul className="space-y-2 text-sm">
+                  {comparisonRows.map((row) => (
+                    <li key={row.label} className="flex items-start justify-between gap-3">
+                      <span>{row.label}</span>
+                      <span className="text-muted-foreground shrink-0">{row.included[plan.id] ? "Included" : "—"}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block overflow-x-auto bg-card border border-border rounded-2xl shadow-card">
+            <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left">
                   <th className="p-4">Benefit</th>

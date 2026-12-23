@@ -123,7 +123,7 @@ const CommercialAdmin = () => {
       </form>
 
       <div className="overflow-x-auto bg-card border border-border rounded-2xl shadow-card">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[640px] text-sm">
           <thead><tr className="border-b text-left"><th className="p-3">Product</th><th className="p-3">Regulatory</th><th className="p-3">Actions</th></tr></thead>
           <tbody>
             {products.length === 0 && <tr><td className="p-4 text-muted-foreground" colSpan={3}>No products yet.</td></tr>}
@@ -354,7 +354,7 @@ const CommercialAdmin = () => {
       </div>
 
       <div className="overflow-x-auto bg-card border border-border rounded-2xl shadow-card">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[640px] text-sm">
           <thead><tr className="border-b text-left"><th className="p-3">Booking</th><th className="p-3">Farm</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
           <tbody>
             {bookings.length === 0 && <tr><td className="p-4 text-muted-foreground" colSpan={4}>No reservations yet.</td></tr>}
@@ -517,7 +517,7 @@ const CommercialAdmin = () => {
       ))}
 
       <div className="overflow-x-auto bg-card border border-border rounded-2xl shadow-card">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[640px] text-sm">
           <thead><tr className="border-b text-left"><th className="p-3">Collective reservation</th><th className="p-3">Qty</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
           <tbody>
             {reservations.length === 0 && <tr><td className="p-4 text-muted-foreground" colSpan={4}>No collective reservations yet.</td></tr>}
@@ -571,7 +571,7 @@ const CommercialAdmin = () => {
       </div>
 
       <div className="overflow-x-auto bg-card border border-border rounded-2xl shadow-card">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[640px] text-sm">
           <thead><tr className="border-b text-left"><th className="p-3">Advance</th><th className="p-3">Amount</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
           <tbody>
             {transactions.length === 0 && <tr><td className="p-4 text-muted-foreground" colSpan={4}>No purchasing advances yet.</td></tr>}
